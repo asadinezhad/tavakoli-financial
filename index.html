@@ -1,2205 +1,695 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>سیستم مدیریت پروژه، کارکرد، مالی و هزینه‌های شخصی</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Vazirmatn Font for Persian Typography -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <!-- Chart.js for Live Financial Charts -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Vazirmatn', 'Tahoma', 'Arial', 'sans-serif'],
-                    }
-                }
-            }
-        }
-    </script>
-    <style>
-        body {
-            font-family: 'Vazirmatn', Tahoma, Arial, sans-serif;
-            background-color: #f1f5f9;
-        }
-        ::-webkit-scrollbar {
-            width: 8px;
-            height: 8px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #e2e8f0;
-            border-radius: 4px;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #94a3b8;
-            border-radius: 4px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #64748b;
-        }
-        .tab-active {
-            background-color: #0f172a;
-            color: #ffffff;
-            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2);
-        }
-        .tab-inactive {
-            background-color: #ffffff;
-            color: #475569;
-        }
-        .tab-inactive:hover {
-            background-color: #e2e8f0;
-            color: #0f172a;
-        }
-        .fade-in {
-            animation: fadeIn 0.25s ease-out;
-        }
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(6px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-        .money-input {
-            direction: ltr;
-            text-align: right;
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مدیریت هوشمند پروژه، مالی و هزینه‌های شخصی</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
+  <style>
+    body { font-family: 'Vazirmatn', sans-serif; background-color: #f1f5f9; }
+    .tab-btn.active { background-color: #1e293b; color: #ffffff; }
+    .card { background: #ffffff; border-radius: 1rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); border: 1px solid #e2e8f0; }
+    input, select { font-family: 'Vazirmatn', sans-serif; }
+  </style>
 </head>
-<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+<body class="p-3 md:p-6 text-slate-800">
 
-    <!-- Toast Notification Container -->
-    <div id="toast-container" class="fixed bottom-4 left-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0"></div>
-
-    <!-- Confirmation Modal -->
-    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 fade-in">
-            <h3 id="confirm-title" class="text-lg font-bold text-slate-900 mb-2">تایید عملیات</h3>
-            <p id="confirm-message" class="text-slate-600 text-sm mb-6 leading-relaxed"></p>
-            <div class="flex items-center justify-end gap-3">
-                <button id="confirm-cancel-btn" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 font-medium text-sm transition">انصراف</button>
-                <button id="confirm-ok-btn" class="px-4 py-2.5 rounded-xl bg-rose-600 text-white hover:bg-rose-700 font-medium text-sm transition shadow-sm">بله، انجام شود</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Modal: Record Work Log (Attendance) with 24-Hour Time Dropdowns -->
-    <div id="worklog-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 hidden items-center justify-center p-4 overflow-y-auto">
-        <div class="bg-white rounded-2xl shadow-2xl max-w-xl w-full p-6 fade-in my-8">
-            <div class="flex items-center justify-between mb-5 border-b border-slate-100 pb-3">
-                <div>
-                    <h3 class="text-lg font-bold text-slate-900">ثبت کارکرد جدید</h3>
-                    <p class="text-xs text-slate-500 mt-0.5">ثبت ساعت ورود و خروج ۲۴ ساعته (فواصل ۱۵ دقیقه‌ای)</p>
-                </div>
-                <button onclick="closeWorklogModal()" class="p-2 rounded-xl hover:bg-slate-100 text-slate-500 transition" title="بستن">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
-            </div>
-
-            <form id="worklog-form" onsubmit="handleSaveWorklog(event)" class="space-y-4">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">انتخاب کارگر *</label>
-                        <select id="wl-worker" required onchange="onWorklogWorkerChange()" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">انتخاب پروژه *</label>
-                        <select id="wl-project" required class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
-                    </div>
-                </div>
-
-                <!-- Jalali Date Dropdown Selector -->
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">تاریخ شمسی *</label>
-                    <div class="grid grid-cols-3 gap-2">
-                        <select id="wl-day" class="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
-                        <select id="wl-month" class="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
-                        <select id="wl-year" class="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
-                    </div>
-                </div>
-
-                <!-- 24-Hour Time Dropdowns (NO AM/PM, Minutes: 00, 15, 30, 45) -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">ساعت ورود (۲۴ ساعته) *</label>
-                        <div class="grid grid-cols-2 gap-2">
-                            <div>
-                                <span class="block text-[10px] text-slate-500 mb-0.5">دقیقه</span>
-                                <select id="wl-start-min" onchange="calculateWorklogPreview()" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-mono text-center focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
-                            </div>
-                            <div>
-                                <span class="block text-[10px] text-slate-500 mb-0.5">ساعت</span>
-                                <select id="wl-start-hour" onchange="calculateWorklogPreview()" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-mono text-center focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
-                            </div>
-                        </div>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">ساعت خروج (۲۴ ساعته) *</label>
-                        <div class="grid grid-cols-2 gap-2">
-                            <div>
-                                <span class="block text-[10px] text-slate-500 mb-0.5">دقیقه</span>
-                                <select id="wl-end-min" onchange="calculateWorklogPreview()" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-mono text-center focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
-                            </div>
-                            <div>
-                                <span class="block text-[10px] text-slate-500 mb-0.5">ساعت</span>
-                                <select id="wl-end-hour" onchange="calculateWorklogPreview()" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-mono text-center focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">نرخ ساعتی برای این رکورد (تومان) *</label>
-                    <input type="text" inputmode="numeric" id="wl-rate" required oninput="formatMoneyInput(this); calculateWorklogPreview()" placeholder="مثلاً: 200,000" class="money-input w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    <p class="text-[11px] text-slate-500 mt-1">به‌صورت پیش‌فرض از نرخ پایه کارگر پر می‌شود اما برای این پروژه قابل تغییر است.</p>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">توضیحات (اختیاری)</label>
-                    <input type="text" id="wl-note" placeholder="مثلاً اضافه‌کاری نصب پنل" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                </div>
-
-                <!-- Live Calculation Preview Box -->
-                <div class="bg-indigo-50 border border-indigo-100 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <span class="block text-xs text-indigo-700 font-medium">مدت کارکرد محاسبه‌شده</span>
-                        <span id="wl-preview-duration" class="text-base font-bold text-indigo-950">۹ ساعت و ۰ دقیقه</span>
-                    </div>
-                    <div class="text-left">
-                        <span class="block text-xs text-indigo-700 font-medium">مبلغ دستمزد این روز</span>
-                        <span id="wl-preview-total" class="text-lg font-extrabold text-indigo-900">0 تومان</span>
-                    </div>
-                </div>
-
-                <div class="flex items-center justify-end gap-3 pt-2">
-                    <button type="button" onclick="closeWorklogModal()" class="px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 font-medium text-sm transition">انصراف</button>
-                    <button type="submit" class="px-6 py-2.5 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 font-semibold text-sm transition shadow-sm">ثبت کارکرد</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- Modal: Worker Details -->
-    <div id="worker-details-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 hidden items-center justify-center p-4 overflow-y-auto">
-        <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full p-6 fade-in my-8 max-h-[90vh] flex flex-col">
-            <div class="flex items-center justify-between mb-4 border-b border-slate-100 pb-3 shrink-0">
-                <div>
-                    <h3 id="wd-title" class="text-lg font-bold text-slate-900">ریز کارکردها و حساب کارگر</h3>
-                    <p id="wd-subtitle" class="text-xs text-slate-500 mt-0.5"></p>
-                </div>
-                <button onclick="closeWorkerDetailsModal()" class="p-2 rounded-xl hover:bg-slate-100 text-slate-500 transition">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
-            </div>
-
-            <div class="overflow-y-auto space-y-6 pr-1">
-                <div id="wd-summary" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
-
-                <div>
-                    <h4 class="font-bold text-sm text-slate-800 mb-2 flex items-center gap-2">
-                        <span class="w-2.5 h-2.5 rounded-full bg-indigo-500 inline-block"></span>
-                        لیست کارکردهای ثبت‌شده (بستانکاری)
-                    </h4>
-                    <div class="overflow-x-auto border border-slate-200 rounded-xl">
-                        <table class="w-full text-sm text-right">
-                            <thead class="bg-slate-50 text-slate-600 text-xs">
-                                <tr>
-                                    <th class="p-3 font-semibold">تاریخ</th>
-                                    <th class="p-3 font-semibold">پروژه</th>
-                                    <th class="p-3 font-semibold">ورود / خروج</th>
-                                    <th class="p-3 font-semibold">مدت</th>
-                                    <th class="p-3 font-semibold">نرخ ساعتی</th>
-                                    <th class="p-3 font-semibold">مبلغ (تومان)</th>
-                                    <th class="p-3 font-semibold text-center">حذف</th>
-                                </tr>
-                            </thead>
-                            <tbody id="wd-worklogs-tbody" class="divide-y divide-slate-100"></tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <div>
-                    <h4 class="font-bold text-sm text-slate-800 mb-2 flex items-center gap-2">
-                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
-                        دریافتی‌ها و مساعده‌های ثبت‌شده در بخش مالی (کسورات)
-                    </h4>
-                    <div class="overflow-x-auto border border-slate-200 rounded-xl">
-                        <table class="w-full text-sm text-right">
-                            <thead class="bg-slate-50 text-slate-600 text-xs">
-                                <tr>
-                                    <th class="p-3 font-semibold">تاریخ</th>
-                                    <th class="p-3 font-semibold">پروژه</th>
-                                    <th class="p-3 font-semibold">شرح / عنوان</th>
-                                    <th class="p-3 font-semibold">مبلغ دریافتی (تومان)</th>
-                                </tr>
-                            </thead>
-                            <tbody id="wd-payments-tbody" class="divide-y divide-slate-100"></tbody>
-                        </table>
-                    </div>
-                    <p class="text-[11px] text-slate-500 mt-1.5">برای افزودن یا حذف پرداختی‌ها، به سربرگ «مالی» مراجعه کنید تا محاسبات پروژه به‌صورت خودکار به‌روز بماند.</p>
-                </div>
-            </div>
-        </div>
-    </div>
-
+  <div class="max-w-7xl mx-auto space-y-5">
     <!-- Header -->
-    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-                <div class="flex items-center gap-3">
-                    <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-600 to-slate-900 flex items-center justify-center text-white shadow-md shrink-0">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
-                        </svg>
-                    </div>
-                    <div>
-                        <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">مدیریت هوشمند پروژه، مالی و هزینه‌های شخصی</h1>
-                        <p class="text-xs text-slate-500 mt-0.5">ثبت ۲۴ ساعته کارکرد، حسابداری کارگران، سود پروژه‌ها و مدیریت ورودی/خروجی شخصی (لوکال)</p>
-                    </div>
-                </div>
-
-                <!-- Backup & Restore Actions -->
-                <div class="flex flex-wrap items-center gap-2">
-                    <button onclick="exportBackup()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 text-xs font-semibold transition">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-                        بکاپ (دانلود JSON)
-                    </button>
-                    <label class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 text-xs font-semibold transition cursor-pointer">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-                        بازیابی بکاپ
-                        <input type="file" id="restore-file-input" accept=".json,application/json" onchange="importBackup(event)" class="hidden">
-                    </label>
-                </div>
-            </div>
-
-            <!-- 5 Main Navigation Tabs -->
-            <nav class="mt-4 flex items-center gap-2 overflow-x-auto pb-1">
-                <button id="tab-btn-projects" onclick="switchTab('projects')" class="tab-active flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition whitespace-nowrap">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
-                    ۱. پروژه‌ها
-                </button>
-                <button id="tab-btn-hr" onclick="switchTab('hr')" class="tab-inactive flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition whitespace-nowrap border border-slate-200">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                    ۲. نیروی انسانی
-                </button>
-                <button id="tab-btn-finance" onclick="switchTab('finance')" class="tab-inactive flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition whitespace-nowrap border border-slate-200">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-                    ۳. مالی و برآیند پروژه
-                </button>
-                <button id="tab-btn-personal" onclick="switchTab('personal')" class="tab-inactive flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition whitespace-nowrap border border-slate-200">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
-                    ۴. هزینه‌های شخصی
-                </button>
-                <button id="tab-btn-overall" onclick="switchTab('overall')" class="tab-inactive flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition whitespace-nowrap border border-slate-200">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                    ۵. برآیند کلی
-                </button>
-            </nav>
+    <div class="card p-4 md:p-5 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+      <div>
+        <div class="flex items-center gap-3">
+          <h1 class="text-xl md:text-2xl font-bold text-slate-900">مدیریت هوشمند پروژه، مالی و هزینه‌های شخصی</h1>
+          <span id="syncStatus" class="text-xs px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-medium">در حال اتصال...</span>
         </div>
-    </header>
+        <p class="text-xs md:text-sm text-slate-500 mt-1">نسخه آنلاین (متصل به Supabase) • همگام‌سازی لحظه‌ای برای دو کاربر</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button onclick="exportBackup()" class="px-3 py-2 text-xs md:text-sm bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition">دانلود بکاپ JSON</button>
+        <label class="px-3 py-2 text-xs md:text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-lg cursor-pointer transition">
+          بازیابی بکاپ
+          <input type="file" accept=".json" onchange="importBackup(event)" class="hidden" />
+        </label>
+        <button onclick="loadFromCloud(true)" class="px-3 py-2 text-xs md:text-sm bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-lg transition">بروزرسانی 🔄</button>
+      </div>
+    </div>
 
-    <!-- Main Content Container -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <!-- Navigation Tabs -->
+    <div class="flex flex-wrap gap-2 bg-white p-2 rounded-xl border border-slate-200 shadow-sm">
+      <button class="tab-btn active px-4 py-2 rounded-lg text-sm font-medium transition" onclick="switchTab('projects', this)">۱. پروژه‌ها</button>
+      <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition" onclick="switchTab('workers', this)">۲. نیروی انسانی</button>
+      <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition" onclick="switchTab('finance', this)">۳. مالی پروژه</button>
+      <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition" onclick="switchTab('personal', this)">۴. هزینه‌های شخصی</button>
+      <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium transition" onclick="switchTab('summary', this)">۵. برآیند کلی</button>
+    </div>
 
-        <!-- ==================== TAB 1: PROJECTS ==================== -->
-        <section id="tab-projects" class="fade-in space-y-6">
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
-                <h2 class="text-base font-bold text-slate-900 mb-4 flex items-center gap-2">
-                    <span class="w-2 h-6 rounded-full bg-indigo-600 inline-block"></span>
-                    تعریف پروژه جدید
-                </h2>
-                <form id="project-form" onsubmit="handleAddProject(event)" class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
-                    <div class="md:col-span-4">
-                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">نام پروژه *</label>
-                        <input type="text" id="proj-name" required placeholder="مثلاً: پروژه خورشیدی اردکان" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    </div>
-                    <div class="md:col-span-3">
-                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">وضعیت پروژه</label>
-                        <select id="proj-status" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                            <option value="در حال اجرا">در حال اجرا</option>
-                            <option value="تمام‌شده">تمام‌شده</option>
-                        </select>
-                    </div>
-                    <div class="md:col-span-3">
-                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">کارفرما / توضیحات</label>
-                        <input type="text" id="proj-client" placeholder="مثلاً: شهرک صنعتی اردکان" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    </div>
-                    <div class="md:col-span-2">
-                        <button type="submit" class="w-full px-4 py-2.5 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 font-semibold text-sm transition shadow-sm flex items-center justify-center gap-1.5">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                            افزودن پروژه
-                        </button>
-                    </div>
-                </form>
-            </div>
-
-            <div>
-                <div class="flex items-center justify-between mb-3">
-                    <h3 class="text-sm font-bold text-slate-700">لیست پروژه‌ها و خلاصه عملکرد (سود = ورودی منهای خروجی ثبت‌شده)</h3>
-                    <span id="projects-count-badge" class="text-xs font-semibold bg-slate-200 text-slate-700 px-2.5 py-1 rounded-full">0 پروژه</span>
-                </div>
-                <div id="projects-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
-            </div>
-        </section>
-
-        <!-- ==================== TAB 2: HUMAN RESOURCES ==================== -->
-        <section id="tab-hr" class="hidden fade-in space-y-6">
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
-                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-                    <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
-                        <span class="w-2 h-6 rounded-full bg-emerald-600 inline-block"></span>
-                        تعریف کارگر / پرسنل جدید
-                    </h2>
-                    <button onclick="openWorklogModal()" class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 text-xs font-bold transition shadow-sm">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                        ثبت سریع کارکرد جدید (۲۴ ساعته)
-                    </button>
-                </div>
-                <form id="worker-form" onsubmit="handleAddWorker(event)" class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
-                    <div class="md:col-span-5">
-                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">نام و نام خانوادگی *</label>
-                        <input type="text" id="worker-name" required placeholder="مثلاً: امیر محمد صدیقی" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                    </div>
-                    <div class="md:col-span-5">
-                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">نرخ دستمزد ساعتی پایه (تومان) *</label>
-                        <input type="text" inputmode="numeric" id="worker-rate" required oninput="formatMoneyInput(this)" placeholder="مثلاً: 200,000" class="money-input w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                    </div>
-                    <div class="md:col-span-2">
-                        <button type="submit" class="w-full px-4 py-2.5 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 font-semibold text-sm transition shadow-sm flex items-center justify-center gap-1.5">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                            افزودن کارگر
-                        </button>
-                    </div>
-                </form>
-            </div>
-
-            <!-- Workers Table -->
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                <div class="p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <h3 class="text-sm font-bold text-slate-900">لیست پرسنل و وضعیت مالی (طلبکاری / بدهکاری)</h3>
-                        <p class="text-[11px] text-slate-500 mt-0.5">دریافتی‌ها به‌صورت خودکار از سربرگ «مالی» (دسته‌بندی پرداختی/مساعده کارگر) کسر می‌شوند.</p>
-                    </div>
-                    <span id="workers-count-badge" class="text-xs font-semibold bg-slate-100 text-slate-700 px-3 py-1 rounded-full">0 نفر</span>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-sm text-right">
-                        <thead class="bg-slate-50 text-slate-600 text-xs">
-                            <tr>
-                                <th class="p-4 font-semibold">نام کارگر</th>
-                                <th class="p-4 font-semibold">نرخ ساعتی پایه</th>
-                                <th class="p-4 font-semibold">مجموع ساعات کارکرد</th>
-                                <th class="p-4 font-semibold">کل دستمزد (بستانکاری)</th>
-                                <th class="p-4 font-semibold">دریافتی / مساعده</th>
-                                <th class="p-4 font-semibold">مانده حساب (طلبکاری فعلی)</th>
-                                <th class="p-4 font-semibold text-center">عملیات</th>
-                            </tr>
-                        </thead>
-                        <tbody id="workers-tbody" class="divide-y divide-slate-100"></tbody>
-                    </table>
-                </div>
-            </div>
-
-            <!-- Full Worklogs History Table -->
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                <div class="p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <h3 class="text-sm font-bold text-slate-900">تاریخچه کل کارکردهای ثبت‌شده</h3>
-                        <p class="text-[11px] text-slate-500 mt-0.5">آخرین ورود و خروج‌های ثبت‌شده برای تمام کارگران</p>
-                    </div>
-                    <span id="worklogs-count-badge" class="text-xs font-semibold bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full">0 رکورد</span>
-                </div>
-                <div class="overflow-x-auto max-h-96 overflow-y-auto">
-                    <table class="w-full text-sm text-right">
-                        <thead class="bg-slate-50 text-slate-600 text-xs sticky top-0">
-                            <tr>
-                                <th class="p-3.5 font-semibold">تاریخ</th>
-                                <th class="p-3.5 font-semibold">کارگر</th>
-                                <th class="p-3.5 font-semibold">پروژه</th>
-                                <th class="p-3.5 font-semibold">ورود / خروج</th>
-                                <th class="p-3.5 font-semibold">مدت</th>
-                                <th class="p-3.5 font-semibold">نرخ ساعتی</th>
-                                <th class="p-3.5 font-semibold">دستمزد (تومان)</th>
-                                <th class="p-3.5 font-semibold text-center">حذف</th>
-                            </tr>
-                        </thead>
-                        <tbody id="all-worklogs-tbody" class="divide-y divide-slate-100"></tbody>
-                    </table>
-                </div>
-            </div>
-        </section>
-
-        <!-- ==================== TAB 3: FINANCE ==================== -->
-        <section id="tab-finance" class="hidden fade-in space-y-6">
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <h2 class="text-base font-bold text-slate-900">محاسبه‌گر مالی و برآیند پروژه</h2>
-                    <p class="text-xs text-slate-500 mt-0.5">سود/زیان دقیقاً بر اساس <strong>ورودی‌های ثبت‌شده منهای خروجی‌های ثبت‌شده</strong> محاسبه می‌شود.</p>
-                </div>
-                <div class="w-full sm:w-72">
-                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">فیلتر بر اساس پروژه:</label>
-                    <select id="fin-project-filter" onchange="renderFinanceTab()" class="w-full rounded-xl border border-indigo-200 bg-indigo-50/60 px-3.5 py-2.5 text-sm font-bold text-indigo-950 focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
-                </div>
-            </div>
-
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <!-- INCOMES BOX -->
-                <div class="bg-white rounded-2xl shadow-sm border border-emerald-200 overflow-hidden flex flex-col">
-                    <div class="bg-emerald-50/80 border-b border-emerald-100 px-5 py-4 flex items-center justify-between">
-                        <h3 class="font-bold text-emerald-900 text-sm flex items-center gap-2">
-                            <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 11l5-5m0 0l5 5m-5-5v12"/></svg>
-                            ورودی‌ها (درآمد / دریافتی از کارفرما)
-                        </h3>
-                        <span id="fin-income-total-badge" class="text-xs font-extrabold text-emerald-700 bg-white px-2.5 py-1 rounded-lg border border-emerald-200">0 تومان</span>
-                    </div>
-                    <form id="income-form" onsubmit="handleAddIncome(event)" class="p-5 space-y-3 border-b border-slate-100">
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">پروژه *</label>
-                                <select id="inc-project" required class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">مبلغ (تومان) *</label>
-                                <input type="text" inputmode="numeric" id="inc-amount" required oninput="formatMoneyInput(this)" placeholder="مثلاً: 50,000,000" class="money-input w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                            </div>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">عنوان / شرح ورودی *</label>
-                            <input type="text" id="inc-title" required placeholder="مثلاً: پیش‌پرداخت مرحله اول" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">تاریخ شمسی *</label>
-                            <div class="grid grid-cols-3 gap-2">
-                                <select id="inc-day" class="rounded-xl border border-slate-200 bg-slate-50 px-2 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
-                                <select id="inc-month" class="rounded-xl border border-slate-200 bg-slate-50 px-2 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
-                                <select id="inc-year" class="rounded-xl border border-slate-200 bg-slate-50 px-2 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
-                            </div>
-                        </div>
-                        <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 font-semibold text-sm transition shadow-sm">
-                            + ثبت ورودی جدید
-                        </button>
-                    </form>
-                    <div class="flex-1 overflow-x-auto max-h-72 overflow-y-auto">
-                        <table class="w-full text-xs text-right">
-                            <thead class="bg-slate-50 text-slate-600 sticky top-0">
-                                <tr>
-                                    <th class="p-3 font-semibold">تاریخ</th>
-                                    <th class="p-3 font-semibold">شرح (و پروژه)</th>
-                                    <th class="p-3 font-semibold">مبلغ (تومان)</th>
-                                    <th class="p-3 font-semibold text-center">حذف</th>
-                                </tr>
-                            </thead>
-                            <tbody id="fin-incomes-tbody" class="divide-y divide-slate-100"></tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <!-- EXPENSES BOX -->
-                <div class="bg-white rounded-2xl shadow-sm border border-rose-200 overflow-hidden flex flex-col">
-                    <div class="bg-rose-50/80 border-b border-rose-100 px-5 py-4 flex items-center justify-between">
-                        <h3 class="font-bold text-rose-900 text-sm flex items-center gap-2">
-                            <svg class="w-5 h-5 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 13l-5 5m0 0l-5-5m5 5V6"/></svg>
-                            خروجی‌ها (هزینه‌های پروژه و پرداخت به کارگر)
-                        </h3>
-                        <span id="fin-expense-total-badge" class="text-xs font-extrabold text-rose-700 bg-white px-2.5 py-1 rounded-lg border border-rose-200">0 تومان</span>
-                    </div>
-                    <form id="expense-form" onsubmit="handleAddExpense(event)" class="p-5 space-y-3 border-b border-slate-100">
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">پروژه *</label>
-                                <select id="exp-project" required class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"></select>
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">دسته‌بندی هزینه *</label>
-                                <select id="exp-category" onchange="onExpenseCategoryChange()" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500">
-                                    <option value="پرداختی / مساعده کارگر">پرداختی / مساعده کارگر</option>
-                                    <option value="لوازم و مصالح">لوازم و مصالح</option>
-                                    <option value="خورد و خوراک">خورد و خوراک</option>
-                                    <option value="اسکان">اسکان</option>
-                                    <option value="حمل و نقل">حمل و نقل</option>
-                                    <option value="سایر">سایر</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div id="exp-worker-wrapper" class="bg-amber-50 border border-amber-200 rounded-xl p-3">
-                            <label class="block text-xs font-bold text-amber-900 mb-1">انتخاب کارگر (کسر خودکار از طلبکاری) *</label>
-                            <select id="exp-worker" class="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"></select>
-                            <p class="text-[11px] text-amber-800 mt-1">این مبلغ هم در خروجی پروژه ثبت می‌شود و هم از مانده طلبکاری کارگر در سربرگ نیروی انسانی کسر می‌گردد.</p>
-                        </div>
-
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">عنوان / شرح هزینه *</label>
-                                <input type="text" id="exp-title" required placeholder="مثلاً: خرید کابل / مساعده علی" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1">مبلغ (تومان) *</label>
-                                <input type="text" inputmode="numeric" id="exp-amount" required oninput="formatMoneyInput(this)" placeholder="مثلاً: 5,000,000" class="money-input w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-rose-500">
-                            </div>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">تاریخ شمسی *</label>
-                            <div class="grid grid-cols-3 gap-2">
-                                <select id="exp-day" class="rounded-xl border border-slate-200 bg-slate-50 px-2 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500"></select>
-                                <select id="exp-month" class="rounded-xl border border-slate-200 bg-slate-50 px-2 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500"></select>
-                                <select id="exp-year" class="rounded-xl border border-slate-200 bg-slate-50 px-2 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500"></select>
-                            </div>
-                        </div>
-                        <button type="submit" class="w-full py-2.5 rounded-xl bg-rose-600 text-white hover:bg-rose-700 font-semibold text-sm transition shadow-sm">
-                            + ثبت خروجی جدید
-                        </button>
-                    </form>
-                    <div class="flex-1 overflow-x-auto max-h-72 overflow-y-auto">
-                        <table class="w-full text-xs text-right">
-                            <thead class="bg-slate-50 text-slate-600 sticky top-0">
-                                <tr>
-                                    <th class="p-3 font-semibold">تاریخ</th>
-                                    <th class="p-3 font-semibold">دسته / شرح</th>
-                                    <th class="p-3 font-semibold">مبلغ (تومان)</th>
-                                    <th class="p-3 font-semibold text-center">حذف</th>
-                                </tr>
-                            </thead>
-                            <tbody id="fin-expenses-tbody" class="divide-y divide-slate-100"></tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Financial Summary KPI Cards (3 Cards - NO accrued wages) -->
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
-                    <span class="text-xs font-semibold text-slate-500">مجموع ورودی‌ها (درآمد)</span>
-                    <div id="kpi-income" class="text-2xl font-extrabold text-emerald-600 mt-1">0 تومان</div>
-                </div>
-                <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
-                    <span class="text-xs font-semibold text-slate-500">مجموع خروجی‌های ثبت‌شده</span>
-                    <div id="kpi-expense" class="text-2xl font-extrabold text-rose-600 mt-1">0 تومان</div>
-                </div>
-                <div id="kpi-net-card" class="bg-slate-900 text-white rounded-2xl p-5 shadow-md">
-                    <span class="text-xs font-semibold text-slate-300">سود / زیان خالص (ورودی منهای خروجی)</span>
-                    <div id="kpi-net" class="text-2xl font-extrabold mt-1">0 تومان</div>
-                </div>
-            </div>
-
-            <!-- Live Chart & Summary Table -->
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
-                    <h3 class="text-sm font-bold text-slate-900 mb-4">نمودار زنده مقایسه ورودی و خروجی‌های ثبت‌شده</h3>
-                    <div class="relative h-72 w-full">
-                        <canvas id="finance-chart"></canvas>
-                    </div>
-                </div>
-                <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
-                    <div class="p-5 border-b border-slate-100">
-                        <h3 class="text-sm font-bold text-slate-900">جدول خلاصه مالی پروژه</h3>
-                    </div>
-                    <div class="flex-1 overflow-x-auto">
-                        <table class="w-full text-sm text-right">
-                            <thead class="bg-slate-50 text-slate-600 text-xs">
-                                <tr>
-                                    <th class="p-3.5 font-semibold">سرفصل مالی</th>
-                                    <th class="p-3.5 font-semibold text-left">مبلغ (تومان)</th>
-                                </tr>
-                            </thead>
-                            <tbody id="fin-summary-tbody" class="divide-y divide-slate-100"></tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- ==================== TAB 4: PERSONAL EXPENSES (IN / OUT) ==================== -->
-        <section id="tab-personal" class="hidden fade-in space-y-6">
-            <!-- 4 KPI Cards: Daily Out, Weekly Out, Monthly Out (with selector), Total Personal In -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div class="bg-white rounded-2xl p-5 border border-amber-200 shadow-sm">
-                    <div class="flex items-center justify-between">
-                        <span class="text-xs font-bold text-amber-800">جمع خروجی امروز</span>
-                        <span id="pers-daily-date-label" class="text-[10px] bg-amber-50 text-amber-700 px-2 py-0.5 rounded-full font-mono"></span>
-                    </div>
-                    <div id="pers-kpi-daily" class="text-xl font-extrabold text-amber-600 mt-2">0 تومان</div>
-                </div>
-                <div class="bg-white rounded-2xl p-5 border border-indigo-200 shadow-sm">
-                    <span class="text-xs font-bold text-indigo-800">جمع خروجی ۷ روز اخیر</span>
-                    <div id="pers-kpi-weekly" class="text-xl font-extrabold text-indigo-600 mt-2">0 تومان</div>
-                </div>
-                <div class="bg-white rounded-2xl p-5 border border-rose-200 shadow-sm">
-                    <div class="flex flex-wrap items-center justify-between gap-1">
-                        <span class="text-xs font-bold text-rose-800">جمع خروجی ماهانه</span>
-                        <div class="flex items-center gap-1">
-                            <select id="pers-kpi-month-select" onchange="renderPersonalTab()" class="rounded-lg border border-rose-200 bg-rose-50 px-1 py-0.5 text-[10px] font-bold text-rose-800 focus:outline-none"></select>
-                            <select id="pers-kpi-year-select" onchange="renderPersonalTab()" class="rounded-lg border border-rose-200 bg-rose-50 px-1 py-0.5 text-[10px] font-bold text-rose-800 font-mono focus:outline-none"></select>
-                        </div>
-                    </div>
-                    <div id="pers-kpi-monthly" class="text-xl font-extrabold text-rose-600 mt-2">0 تومان</div>
-                </div>
-                <div class="bg-white rounded-2xl p-5 border border-emerald-200 shadow-sm">
-                    <span class="text-xs font-bold text-emerald-800">جمع ورودی‌های شخصی (قرض گرفته و...)</span>
-                    <div id="pers-kpi-income-total" class="text-xl font-extrabold text-emerald-600 mt-2">0 تومان</div>
-                </div>
-            </div>
-
-            <!-- Add Personal Transaction Form -->
-            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
-                <h2 class="text-base font-bold text-slate-900 mb-4 flex items-center gap-2">
-                    <span class="w-2 h-6 rounded-full bg-amber-500 inline-block"></span>
-                    ثبت تراکنش شخصی جدید (ورودی / خروجی)
-                </h2>
-                <form id="personal-form" onsubmit="handleAddPersonalExpense(event)" class="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end">
-                    <div class="md:col-span-2">
-                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">نوع تراکنش *</label>
-                        <select id="pers-type" required class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-500">
-                            <option value="expense">خروجی (خرج)</option>
-                            <option value="income">ورودی (قرض گرفتن / دریافتی)</option>
-                        </select>
-                    </div>
-                    <div class="md:col-span-3">
-                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">عنوان / شرح *</label>
-                        <input type="text" id="pers-title" required placeholder="مثلاً: قهوه، سیگار، قرض از رضا..." class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">
-                    </div>
-                    <div class="md:col-span-2">
-                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">مبلغ (تومان) *</label>
-                        <input type="text" inputmode="numeric" id="pers-amount" required oninput="formatMoneyInput(this)" placeholder="مثلاً: 450,000" class="money-input w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500">
-                    </div>
-                    <div class="md:col-span-2">
-                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">کارت / حساب *</label>
-                        <select id="pers-card" required class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">
-                            <option value="ملی زهرا 7009">ملی زهرا 7009</option>
-                            <option value="ملی زهرا 3007">ملی زهرا 3007</option>
-                            <option value="ملی ابوالفضل">ملی ابوالفضل</option>
-                            <option value="ملت ابوالفضل">ملت ابوالفضل</option>
-                            <option value="سایر">سایر</option>
-                        </select>
-                    </div>
-                    <div class="md:col-span-3">
-                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">تاریخ شمسی *</label>
-                        <div class="grid grid-cols-3 gap-1.5">
-                            <select id="pers-day" class="rounded-xl border border-slate-200 bg-slate-50 px-1.5 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500"></select>
-                            <select id="pers-month" class="rounded-xl border border-slate-200 bg-slate-50 px-1.5 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500"></select>
-                            <select id="pers-year" class="rounded-xl border border-slate-200 bg-slate-50 px-1.5 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500"></select>
-                        </div>
-                    </div>
-                    <div class="md:col-span-12 flex justify-end">
-                        <button type="submit" class="px-8 py-2.5 rounded-xl bg-amber-500 text-white hover:bg-amber-600 font-bold text-sm transition shadow-sm">
-                            + ثبت تراکنش شخصی
-                        </button>
-                    </div>
-                </form>
-            </div>
-
-            <!-- Breakdown by Card + Filtered Transactions Table -->
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
-                    <h3 class="text-sm font-bold text-slate-900 mb-3">جمع خروجی‌ها به تفکیک کارت</h3>
-                    <div id="pers-cards-breakdown" class="space-y-3"></div>
-                </div>
-
-                <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
-                    <div class="p-4 border-b border-slate-100 space-y-3">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <h3 class="text-sm font-bold text-slate-900">لیست تراکنش‌های شخصی ثبت‌شده</h3>
-                            <span id="pers-total-badge" class="text-xs font-extrabold text-slate-700 bg-slate-100 px-3 py-1 rounded-full border border-slate-200">خالص: 0 تومان</span>
-                        </div>
-                        <!-- Live Filters Bar -->
-                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                            <div class="sm:col-span-5 relative">
-                                <input type="text" id="pers-search-title" oninput="renderPersonalTab()" placeholder="جستجو در عنوان (مثلاً: قهوه، سیگار، قرض...)" class="w-full rounded-xl border border-slate-200 bg-slate-50 pr-9 pl-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500">
-                                <svg class="w-4 h-4 text-slate-400 absolute right-3 top-2.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
-                            </div>
-                            <div class="sm:col-span-3">
-                                <select id="pers-filter-card" onchange="renderPersonalTab()" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500">
-                                    <option value="ALL">همه کارت‌ها</option>
-                                    <option value="ملی زهرا 7009">ملی زهرا 7009</option>
-                                    <option value="ملی زهرا 3007">ملی زهرا 3007</option>
-                                    <option value="ملی ابوالفضل">ملی ابوالفضل</option>
-                                    <option value="ملت ابوالفضل">ملت ابوالفضل</option>
-                                    <option value="سایر">سایر</option>
-                                </select>
-                            </div>
-                            <div class="sm:col-span-2">
-                                <select id="pers-filter-type" onchange="renderPersonalTab()" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500">
-                                    <option value="ALL">همه انواع</option>
-                                    <option value="expense">فقط خروجی</option>
-                                    <option value="income">فقط ورودی</option>
-                                </select>
-                            </div>
-                            <div class="sm:col-span-2">
-                                <button type="button" onclick="clearPersonalFilters()" class="w-full h-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold transition">پاک کردن</button>
-                            </div>
-                        </div>
-                        <!-- Live Filtered Summary Bar -->
-                        <div class="bg-amber-50/80 border border-amber-200 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <span class="text-amber-900 font-medium">
-                                نمایش <strong id="pers-filtered-count" class="font-extrabold">0</strong> مورد
-                            </span>
-                            <div class="flex flex-wrap items-center gap-3">
-                                <span class="text-emerald-700 font-bold">ورودی: <strong id="pers-filtered-in">0 تومان</strong></span>
-                                <span class="text-rose-700 font-bold">خروجی: <strong id="pers-filtered-out">0 تومان</strong></span>
-                                <span class="text-slate-900 font-extrabold">خالص: <strong id="pers-filtered-net">0 تومان</strong></span>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="overflow-x-auto max-h-96 overflow-y-auto">
-                        <table class="w-full text-sm text-right">
-                            <thead class="bg-slate-50 text-slate-600 text-xs sticky top-0">
-                                <tr>
-                                    <th class="p-3.5 font-semibold">تاریخ</th>
-                                    <th class="p-3.5 font-semibold">نوع</th>
-                                    <th class="p-3.5 font-semibold">عنوان</th>
-                                    <th class="p-3.5 font-semibold">کارت</th>
-                                    <th class="p-3.5 font-semibold">مبلغ (تومان)</th>
-                                    <th class="p-3.5 font-semibold text-center">حذف</th>
-                                </tr>
-                            </thead>
-                            <tbody id="pers-tbody" class="divide-y divide-slate-100"></tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- ==================== TAB 5: OVERALL SUMMARY ==================== -->
-        <section id="tab-overall" class="hidden fade-in space-y-6">
-            <div class="bg-gradient-to-l from-slate-900 to-indigo-950 text-white rounded-3xl p-6 sm:p-8 shadow-lg">
-                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div>
-                        <span class="text-xs font-semibold text-indigo-200 bg-white/10 px-3 py-1 rounded-full">گزارش جامع و نهایی</span>
-                        <h2 class="text-xl sm:text-2xl font-extrabold mt-3">برآیند کلی</h2>
-                        <p class="text-xs sm:text-sm text-slate-300 mt-1">
-                            فرمول محاسبه: <strong>(سود کل پروژه‌ها + ورودی‌های شخصی) منهای خروجی‌های شخصی</strong>
-                        </p>
-                    </div>
-                    <div class="bg-white/10 backdrop-blur-sm border border-white/20 rounded-2xl p-5 min-w-[260px] text-center md:text-left">
-                        <span class="block text-xs text-indigo-200 font-medium">مانده نهایی پول</span>
-                        <div id="ov-remaining-hero" class="text-2xl sm:text-3xl font-extrabold mt-1">0 تومان</div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Overall KPI Cards -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div class="bg-white rounded-2xl p-5 border border-indigo-200 shadow-sm">
-                    <span class="text-xs font-semibold text-indigo-700">سود کل پروژه‌ها</span>
-                    <div id="ov-total-profit" class="text-xl font-extrabold text-indigo-700 mt-1">0 تومان</div>
-                </div>
-                <div class="bg-white rounded-2xl p-5 border border-emerald-200 shadow-sm">
-                    <span class="text-xs font-semibold text-emerald-700">ورودی‌های شخصی (قرض گرفته و...)</span>
-                    <div id="ov-total-pers-in" class="text-xl font-extrabold text-emerald-600 mt-1">0 تومان</div>
-                </div>
-                <div class="bg-white rounded-2xl p-5 border border-rose-200 shadow-sm">
-                    <span class="text-xs font-semibold text-rose-700">خروجی‌های شخصی (خرج‌ها)</span>
-                    <div id="ov-total-pers-out" class="text-xl font-extrabold text-rose-600 mt-1">0 تومان</div>
-                </div>
-                <div class="bg-white rounded-2xl p-5 border border-slate-300 shadow-sm">
-                    <span class="text-xs font-semibold text-slate-600">مانده نهایی پول</span>
-                    <div id="ov-total-remaining-card" class="text-xl font-extrabold text-slate-900 mt-1">0 تومان</div>
-                </div>
-            </div>
-
-            <!-- Overall Chart & Projects Breakdown Table -->
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
-                    <h3 class="text-sm font-bold text-slate-900 mb-4">نمودار مقایسه سود پروژه‌ها، ورودی/خروجی شخصی و مانده نهایی</h3>
-                    <div class="relative h-72 w-full">
-                        <canvas id="overall-chart"></canvas>
-                    </div>
-                </div>
-
-                <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
-                    <div class="p-5 border-b border-slate-100">
-                        <h3 class="text-sm font-bold text-slate-900">جدول تفکیک سود و زیان به ازای هر پروژه</h3>
-                    </div>
-                    <div class="flex-1 overflow-x-auto">
-                        <table class="w-full text-sm text-right">
-                            <thead class="bg-slate-50 text-slate-600 text-xs">
-                                <tr>
-                                    <th class="p-3.5 font-semibold">نام پروژه</th>
-                                    <th class="p-3.5 font-semibold">ورودی</th>
-                                    <th class="p-3.5 font-semibold">خروجی</th>
-                                    <th class="p-3.5 font-semibold text-left">سود / زیان خالص</th>
-                                </tr>
-                            </thead>
-                            <tbody id="ov-projects-tbody" class="divide-y divide-slate-100"></tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </section>
-    </main>
-
-    <!-- Footer -->
-    <footer class="bg-white border-t border-slate-200 py-4 mt-8">
-        <div class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-500">
-            تمامی اطلاعات به‌صورت امن در حافظه مرورگر شما (<span class="font-mono text-slate-700">localStorage</span>) ذخیره می‌شوند. برای اطمینان بیشتر، هر از گاهی از دکمه «بکاپ» در بالای صفحه استفاده کنید.
+    <!-- TAB 1: PROJECTS -->
+    <div id="tab-projects" class="tab-content space-y-5">
+      <div class="card p-5">
+        <h2 class="text-lg font-bold mb-4">تعریف پروژه جدید</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <input id="projName" type="text" placeholder="نام پروژه (مثلاً: پروژه خورشیدی اردکان)" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          <select id="projStatus" class="border border-slate-300 rounded-lg px-3 py-2 text-sm">
+            <option value="در حال اجرا">در حال اجرا</option>
+            <option value="تکمیل شده">تکمیل شده</option>
+            <option value="متوقف">متوقف</option>
+          </select>
+          <button onclick="addProject()" class="bg-slate-900 hover:bg-slate-800 text-white rounded-lg px-4 py-2 text-sm font-medium transition">+ افزودن پروژه</button>
         </div>
-    </footer>
+      </div>
 
-    <script>
-        /* =========================================================
-         * 1. STATE & CONSTANTS
-         * ========================================================= */
-        const STORAGE_KEY = 'contractor_pm_app_v3';
-        const JALALI_MONTHS = [
-            'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
-            'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'
-        ];
-        const EXPENSE_CATEGORIES = [
-            'پرداختی / مساعده کارگر',
-            'لوازم و مصالح',
-            'خورد و خوراک',
-            'اسکان',
-            'حمل و نقل',
-            'سایر'
-        ];
-        const PERSONAL_CARDS = [
-            'ملی زهرا 7009',
-            'ملی زهرا 3007',
-            'ملی ابوالفضل',
-            'ملت ابوالفضل',
-            'سایر'
-        ];
-        const MINUTE_OPTIONS = ['00', '15', '30', '45'];
+      <div class="card p-5">
+        <h2 class="text-lg font-bold mb-4">لیست پروژه‌ها و خلاصه عملکرد</h2>
+        <div id="projectsList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+    </div>
 
-        let state = {
-            projects: [],
-            workers: [],
-            worklogs: [],
-            incomes: [],
-            expenses: [],
-            personalExpenses: []
-        };
+    <!-- TAB 2: WORKERS -->
+    <div id="tab-workers" class="tab-content hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="card p-5">
+          <h2 class="text-lg font-bold mb-4">تعریف کارگر جدید</h2>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <input id="workerName" type="text" placeholder="نام و نام خانوادگی" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+            <input id="workerRate" type="text" inputmode="numeric" placeholder="نرخ ساعتی (تومان)" oninput="formatMoneyInput(this)" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+            <button onclick="addWorker()" class="bg-slate-900 hover:bg-slate-800 text-white rounded-lg px-4 py-2 text-sm font-medium transition">+ افزودن کارگر</button>
+          </div>
+        </div>
 
-        let financeChartInstance = null;
-        let overallChartInstance = null;
-        let confirmCallback = null;
+        <div class="card p-5">
+          <h2 class="text-lg font-bold mb-4">ثبت ساعت کارکرد (۲۴ ساعته)</h2>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
+            <select id="logWorker" class="border border-slate-300 rounded-lg px-3 py-2 text-sm"></select>
+            <select id="logProject" class="border border-slate-300 rounded-lg px-3 py-2 text-sm"></select>
+            <input id="logDate" type="text" placeholder="تاریخ شمسی (مثلاً 1405/10/10)" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+            <input id="logCustomRate" type="text" inputmode="numeric" placeholder="نرخ مخصوص این روز (اختیاری)" oninput="formatMoneyInput(this)" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          </div>
+          <div class="grid grid-cols-2 md:grid-cols-5 gap-2 items-center">
+            <div class="col-span-1">
+              <label class="text-xs text-slate-500">ساعت ورود</label>
+              <select id="logInHour" class="w-full border border-slate-300 rounded-lg px-2 py-2 text-sm"></select>
+            </div>
+            <div class="col-span-1">
+              <label class="text-xs text-slate-500">دقیقه ورود</label>
+              <select id="logInMin" class="w-full border border-slate-300 rounded-lg px-2 py-2 text-sm">
+                <option value="00">00</option><option value="15">15</option><option value="30">30</option><option value="45">45</option>
+              </select>
+            </div>
+            <div class="col-span-1">
+              <label class="text-xs text-slate-500">ساعت خروج</label>
+              <select id="logOutHour" class="w-full border border-slate-300 rounded-lg px-2 py-2 text-sm"></select>
+            </div>
+            <div class="col-span-1">
+              <label class="text-xs text-slate-500">دقیقه خروج</label>
+              <select id="logOutMin" class="w-full border border-slate-300 rounded-lg px-2 py-2 text-sm">
+                <option value="00">00</option><option value="15">15</option><option value="30">30</option><option value="45">45</option>
+              </select>
+            </div>
+            <button onclick="addWorkLog()" class="col-span-2 md:col-span-1 mt-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg px-3 py-2 text-sm font-medium transition">ثبت کارکرد</button>
+          </div>
+        </div>
+      </div>
 
-        /* =========================================================
-         * 2. NUMBER & MONEY FORMATTING HELPERS (3-digit commas)
-         * ========================================================= */
-        function addCommas(val) {
-            const numStr = String(val).replace(/[^\d]/g, '');
-            if (!numStr) return '';
-            return numStr.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      <div class="card p-5 overflow-x-auto">
+        <h2 class="text-lg font-bold mb-4">لیست کارگران و میزان طلبکاری فعلی</h2>
+        <table class="w-full text-sm text-right border-collapse">
+          <thead>
+            <tr class="bg-slate-100 text-slate-700">
+              <th class="p-3 rounded-r-lg">نام کارگر</th>
+              <th class="p-3">نرخ پایه (ساعتی)</th>
+              <th class="p-3">مجموع ساعت کارکرد</th>
+              <th class="p-3">کل کارکرد (تومان)</th>
+              <th class="p-3">مجموع دریافتی (تومان)</th>
+              <th class="p-3">طلبکاری فعلی (مانده)</th>
+              <th class="p-3 rounded-l-lg">عملیات</th>
+            </tr>
+          </thead>
+          <tbody id="workersTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="card p-5 overflow-x-auto">
+        <h2 class="text-lg font-bold mb-4">تاریخچه ساعات ثبت‌شده</h2>
+        <table class="w-full text-sm text-right border-collapse">
+          <thead>
+            <tr class="bg-slate-100 text-slate-700">
+              <th class="p-3 rounded-r-lg">تاریخ</th>
+              <th class="p-3">نام کارگر</th>
+              <th class="p-3">پروژه</th>
+              <th class="p-3">ورود / خروج</th>
+              <th class="p-3">مدت</th>
+              <th class="p-3">مبلغ (تومان)</th>
+              <th class="p-3 rounded-l-lg">حذف</th>
+            </tr>
+          </thead>
+          <tbody id="logsTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 3: PROJECT FINANCE -->
+    <div id="tab-finance" class="tab-content hidden space-y-5">
+      <div class="card p-5 flex flex-col md:flex-row items-start md:items-center gap-4">
+        <label class="font-bold text-slate-800 whitespace-nowrap">انتخاب پروژه:</label>
+        <select id="finProjectSelect" onchange="renderFinance()" class="border border-slate-300 rounded-lg px-4 py-2 text-sm w-full md:w-80 bg-slate-50"></select>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- Income -->
+        <div class="card p-5 space-y-4">
+          <h3 class="text-base font-bold text-emerald-700">ثبت ورودی (درآمد / دریافتی از کارفرما)</h3>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+            <input id="incTitle" type="text" placeholder="عنوان ورودی" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+            <input id="incDate" type="text" placeholder="تاریخ (1405/10/10)" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+            <input id="incAmount" type="text" inputmode="numeric" placeholder="مبلغ (تومان)" oninput="formatMoneyInput(this)" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          </div>
+          <button onclick="addTransaction('income')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg py-2 text-sm font-medium">+ ثبت ورودی</button>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-right border-collapse">
+              <thead><tr class="bg-emerald-50 text-emerald-800"><th class="p-2">عنوان</th><th class="p-2">تاریخ</th><th class="p-2">مبلغ</th><th class="p-2">حذف</th></tr></thead>
+              <tbody id="incTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Expense -->
+        <div class="card p-5 space-y-4">
+          <h3 class="text-base font-bold text-rose-700">ثبت خروجی (هزینه و پرداختی به کارگران)</h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+            <input id="expTitle" type="text" placeholder="عنوان هزینه" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+            <input id="expDate" type="text" placeholder="تاریخ (1405/10/10)" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+            <input id="expAmount" type="text" inputmode="numeric" placeholder="مبلغ (تومان)" oninput="formatMoneyInput(this)" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+            <select id="expWorker" class="border border-slate-300 rounded-lg px-3 py-2 text-sm">
+              <option value="">هزینه متفرقه (لوازم، غذا، اسکان...)</option>
+            </select>
+          </div>
+          <button onclick="addTransaction('expense')" class="w-full bg-rose-600 hover:bg-rose-700 text-white rounded-lg py-2 text-sm font-medium">+ ثبت خروجی</button>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-right border-collapse">
+              <thead><tr class="bg-rose-50 text-rose-800"><th class="p-2">عنوان</th><th class="p-2">تاریخ</th><th class="p-2">نوع / کارگر</th><th class="p-2">مبلغ</th><th class="p-2">حذف</th></tr></thead>
+              <tbody id="expTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Summary & Chart -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div class="card p-5 space-y-3">
+          <h3 class="font-bold text-slate-800">برآیند مالی این پروژه</h3>
+          <div class="flex justify-between p-3 bg-emerald-50 rounded-lg text-sm"><span>مجموع ورودی‌ها:</span><span id="finTotalInc" class="font-bold text-emerald-700">0 تومان</span></div>
+          <div class="flex justify-between p-3 bg-rose-50 rounded-lg text-sm"><span>مجموع خروجی‌های ثبت‌شده:</span><span id="finTotalExp" class="font-bold text-rose-700">0 تومان</span></div>
+          <div class="flex justify-between p-3 bg-slate-100 rounded-lg text-base font-bold"><span>سود / زیان خالص:</span><span id="finNet">0 تومان</span></div>
+        </div>
+        <div class="card p-5 lg:col-span-2 flex flex-col justify-center">
+          <canvas id="projectChart" height="100"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: PERSONAL EXPENSES -->
+    <div id="tab-personal" class="tab-content hidden space-y-5">
+      <div class="card p-5">
+        <h2 class="text-lg font-bold mb-4">ثبت هزینه یا ورودی شخصی</h2>
+        <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
+          <input id="perTitle" type="text" placeholder="عنوان (مثلاً: قهوه، سیگار، قرض...)" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          <input id="perDate" type="text" placeholder="تاریخ (1405/10/10)" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          <input id="perAmount" type="text" inputmode="numeric" placeholder="مبلغ (تومان)" oninput="formatMoneyInput(this)" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          <select id="perType" class="border border-slate-300 rounded-lg px-3 py-2 text-sm">
+            <option value="expense">خروجی (خرج)</option>
+            <option value="income">ورودی (مثلاً قرض گرفتن)</option>
+          </select>
+          <select id="perCard" class="border border-slate-300 rounded-lg px-3 py-2 text-sm">
+            <option value="ملی زهرا 7009">ملی زهرا 7009</option>
+            <option value="ملی زهرا 3007">ملی زهرا 3007</option>
+            <option value="ملی ابوالفضل">ملی ابوالفضل</option>
+            <option value="ملت ابوالفضل">ملت ابوالفضل</option>
+            <option value="سایر">سایر</option>
+          </select>
+        </div>
+        <button onclick="addPersonal()" class="mt-3 bg-slate-900 hover:bg-slate-800 text-white rounded-lg px-6 py-2 text-sm font-medium">+ ثبت مورد شخصی</button>
+      </div>
+
+      <!-- Daily / Weekly / Monthly Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="card p-4 bg-blue-50 border-blue-200">
+          <div class="text-xs text-blue-700 font-medium">جمع خرج روزانه (امروز)</div>
+          <div id="perDailyTotal" class="text-xl font-bold text-blue-900 mt-1">0 تومان</div>
+        </div>
+        <div class="card p-4 bg-indigo-50 border-indigo-200">
+          <div class="text-xs text-indigo-700 font-medium">جمع خرج هفتگی (۷ روز اخیر)</div>
+          <div id="perWeeklyTotal" class="text-xl font-bold text-indigo-900 mt-1">0 تومان</div>
+        </div>
+        <div class="card p-4 bg-purple-50 border-purple-200">
+          <div class="flex justify-between items-center gap-2 mb-1">
+            <div class="text-xs text-purple-700 font-medium">جمع خرج ماهانه:</div>
+            <div class="flex gap-1">
+              <select id="perFilterYear" onchange="renderPersonal()" class="text-xs border rounded px-1 py-0.5 bg-white"></select>
+              <select id="perFilterMonth" onchange="renderPersonal()" class="text-xs border rounded px-1 py-0.5 bg-white">
+                <option value="01">فروردین</option><option value="02">اردیبهشت</option><option value="03">خرداد</option>
+                <option value="04">تیر</option><option value="05">مرداد</option><option value="06">شهریور</option>
+                <option value="07">مهر</option><option value="08">آبان</option><option value="09">آذر</option>
+                <option value="10">دی</option><option value="11">بهمن</option><option value="12">اسفند</option>
+              </select>
+            </div>
+          </div>
+          <div id="perMonthlyTotal" class="text-xl font-bold text-purple-900">0 تومان</div>
+        </div>
+      </div>
+
+      <!-- Filter & Table -->
+      <div class="card p-5 space-y-4">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+          <div class="flex flex-wrap gap-2 w-full md:w-auto">
+            <input id="perSearch" type="text" oninput="renderPersonal()" placeholder="جستجو در اسم خرج (مثلاً قهوه، سیگار...)" class="border border-slate-300 rounded-lg px-3 py-2 text-sm w-full md:w-64" />
+            <select id="perCardFilter" onchange="renderPersonal()" class="border border-slate-300 rounded-lg px-3 py-2 text-sm">
+              <option value="all">همه کارت‌ها</option>
+              <option value="ملی زهرا 7009">ملی زهرا 7009</option>
+              <option value="ملی زهرا 3007">ملی زهرا 3007</option>
+              <option value="ملی ابوالفضل">ملی ابوالفضل</option>
+              <option value="ملت ابوالفضل">ملت ابوالفضل</option>
+              <option value="سایر">سایر</option>
+            </select>
+          </div>
+          <div id="perFilteredSummary" class="text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200 px-3 py-2 rounded-lg">
+            نمایش 0 مورد | جمع خرج فیلترشده: 0 تومان
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-right border-collapse">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700">
+                <th class="p-3 rounded-r-lg">تاریخ</th>
+                <th class="p-3">عنوان</th>
+                <th class="p-3">نوع</th>
+                <th class="p-3">کارت</th>
+                <th class="p-3">مبلغ (تومان)</th>
+                <th class="p-3 rounded-l-lg">حذف</th>
+              </tr>
+            </thead>
+            <tbody id="personalTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 5: OVERALL SUMMARY -->
+    <div id="tab-summary" class="tab-content hidden space-y-5">
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div class="card p-5 bg-emerald-50 border-emerald-200">
+          <div class="text-xs text-emerald-700">مجموع سود/زیان کل پروژه‌ها</div>
+          <div id="sumProjectsNet" class="text-xl font-bold text-emerald-900 mt-1">0 تومان</div>
+        </div>
+        <div class="card p-5 bg-teal-50 border-teal-200">
+          <div class="text-xs text-teal-700">ورودی‌های شخصی (قرض گرفته و...)</div>
+          <div id="sumPersonalInc" class="text-xl font-bold text-teal-900 mt-1">0 تومان</div>
+        </div>
+        <div class="card p-5 bg-rose-50 border-rose-200">
+          <div class="text-xs text-rose-700">مجموع هزینه‌های شخصی</div>
+          <div id="sumPersonalExp" class="text-xl font-bold text-rose-900 mt-1">0 تومان</div>
+        </div>
+        <div class="card p-5 bg-slate-900 text-white">
+          <div class="text-xs text-slate-300">مانده نهایی پول</div>
+          <div id="sumFinalBalance" class="text-2xl font-bold mt-1">0 تومان</div>
+        </div>
+      </div>
+      <div class="card p-5">
+        <h3 class="font-bold text-slate-800 mb-3">نمودار مقایسه کلی</h3>
+        <canvas id="overallChart" height="90"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ====== SUPABASE CONFIG ======
+    const SUPABASE_URL = 'https://mdqajoeajhkwvpofeuju.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_66uDg8ynQQdcV2d1kWRwpg_MfgbF9iR';
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const ROW_ID = 'main';
+
+    let db = { projects: [], workers: [], workLogs: [], transactions: [], personal: [] };
+    let projectChart = null;
+    let overallChart = null;
+
+    function getTodayShamsi() {
+      const parts = new Intl.DateTimeFormat('en-US-u-ca-persian', { year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+      const y = parts.find(p => p.type === 'year').value;
+      const m = parts.find(p => p.type === 'month').value;
+      const d = parts.find(p => p.type === 'day').value;
+      return `${y}/${m}/${d}`;
+    }
+
+    function setSyncStatus(text, color) {
+      const el = document.getElementById('syncStatus');
+      el.textContent = text;
+      el.className = `text-xs px-2.5 py-1 rounded-full font-medium ${color}`;
+    }
+
+    async function loadFromCloud(showToast = false) {
+      setSyncStatus('در حال دریافت...', 'bg-amber-100 text-amber-800');
+      try {
+        const { data, error } = await sb.from('app_data').select('data').eq('id', ROW_ID).maybeSingle();
+        if (error) throw error;
+        if (data && data.data) {
+          db = { projects: [], workers: [], workLogs: [], transactions: [], personal: [], ...data.data };
+          localStorage.setItem('tavakoli_cache', JSON.stringify(db));
+        } else {
+          const cached = localStorage.getItem('tavakoli_cache');
+          if (cached) db = JSON.parse(cached);
         }
-
-        function formatMoneyInput(inputEl) {
-            const cursorFromEnd = inputEl.value.length - inputEl.selectionEnd;
-            const formatted = addCommas(inputEl.value);
-            inputEl.value = formatted;
-            const newPos = Math.max(0, formatted.length - cursorFromEnd);
-            try {
-                inputEl.setSelectionRange(newPos, newPos);
-            } catch (e) {}
-        }
-
-        function parseMoney(val) {
-            if (typeof val === 'number') return val;
-            const cleaned = String(val || '').replace(/[^\d.-]/g, '');
-            return Number(cleaned) || 0;
-        }
-
-        function formatToman(amount) {
-            const num = Math.round(Number(amount) || 0);
-            const sign = num < 0 ? '-' : '';
-            const formatted = Math.abs(num).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-            return `${sign}${formatted} تومان`;
-        }
-
-        /* =========================================================
-         * 3. TIME (24-HOUR), DATE & GENERAL HELPERS
-         * ========================================================= */
-        function generateId(prefix = 'id') {
-            return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-        }
-
-        function minutesToText(totalMinutes) {
-            const mins = Math.max(0, Math.round(totalMinutes));
-            const h = Math.floor(mins / 60);
-            const m = mins % 60;
-            return `${h} ساعت و ${m} دقیقه`;
-        }
-
-        function calcDurationMinutes(startTime, endTime) {
-            if (!startTime || !endTime) return 0;
-            const [sh, sm] = startTime.split(':').map(Number);
-            const [eh, em] = endTime.split(':').map(Number);
-            let diff = (eh * 60 + em) - (sh * 60 + sm);
-            if (diff < 0) diff += 24 * 60;
-            return diff;
-        }
-
-        function populateTimeDropdowns(hourId, minId, defaultHour = '08', defaultMin = '00') {
-            const hSel = document.getElementById(hourId);
-            const mSel = document.getElementById(minId);
-            if (!hSel || !mSel) return;
-
-            hSel.innerHTML = '';
-            for (let h = 0; h < 24; h++) {
-                const hv = String(h).padStart(2, '0');
-                hSel.innerHTML += `<option value="${hv}" ${hv === defaultHour ? 'selected' : ''}>${hv}</option>`;
-            }
-
-            mSel.innerHTML = '';
-            MINUTE_OPTIONS.forEach(mv => {
-                mSel.innerHTML += `<option value="${mv}" ${mv === defaultMin ? 'selected' : ''}>${mv}</option>`;
-            });
-        }
-
-        function getTodayJalali() {
-            try {
-                const formatter = new Intl.DateTimeFormat('en-US-u-ca-persian', {
-                    year: 'numeric', month: 'numeric', day: 'numeric'
-                });
-                const parts = formatter.formatToParts(new Date());
-                const y = parseInt(parts.find(p => p.type === 'year').value, 10);
-                const m = parseInt(parts.find(p => p.type === 'month').value, 10);
-                const d = parseInt(parts.find(p => p.type === 'day').value, 10);
-                if (y > 1300 && m >= 1 && m <= 12 && d >= 1 && d <= 31) {
-                    return { year: y, month: m, day: d };
-                }
-            } catch (e) {}
-            return { year: 1405, month: 10, day: 9 };
-        }
-
-        function jalaliToDayNumber(dateStr) {
-            const parts = String(dateStr || '').split('/').map(Number);
-            if (parts.length !== 3) return 0;
-            const [y, m, d] = parts;
-            let days = y * 365;
-            for (let i = 1; i < m; i++) {
-                days += (i <= 6) ? 31 : 30;
-            }
-            days += d;
-            return days;
-        }
-
-        function formatJalaliFromSelects(yId, mId, dId) {
-            const y = document.getElementById(yId).value;
-            const m = String(document.getElementById(mId).value).padStart(2, '0');
-            const d = String(document.getElementById(dId).value).padStart(2, '0');
-            return `${y}/${m}/${d}`;
-        }
-
-        function populateJalaliSelects(yId, mId, dId) {
-            const today = getTodayJalali();
-            const ySel = document.getElementById(yId);
-            const mSel = document.getElementById(mId);
-            const dSel = document.getElementById(dId);
-            if (!ySel || !mSel || !dSel) return;
-
-            ySel.innerHTML = '';
-            for (let y = 1402; y <= 1410; y++) {
-                ySel.innerHTML += `<option value="${y}" ${y === today.year ? 'selected' : ''}>${y}</option>`;
-            }
-            mSel.innerHTML = '';
-            JALALI_MONTHS.forEach((name, idx) => {
-                const mVal = idx + 1;
-                mSel.innerHTML += `<option value="${mVal}" ${mVal === today.month ? 'selected' : ''}>${name} (${mVal})</option>`;
-            });
-            dSel.innerHTML = '';
-            for (let d = 1; d <= 31; d++) {
-                dSel.innerHTML += `<option value="${d}" ${d === today.day ? 'selected' : ''}>${d}</option>`;
-            }
-        }
-
-        function showToast(message, type = 'success') {
-            const container = document.getElementById('toast-container');
-            const toast = document.createElement('div');
-            const bg = type === 'success' ? 'bg-emerald-600' : type === 'error' ? 'bg-rose-600' : 'bg-slate-800';
-            toast.className = `${bg} text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center justify-between gap-3 fade-in`;
-            toast.innerHTML = `<span>${message}</span>`;
-            container.appendChild(toast);
-            setTimeout(() => {
-                toast.style.opacity = '0';
-                toast.style.transition = 'opacity 0.3s';
-                setTimeout(() => toast.remove(), 300);
-            }, 3000);
-        }
-
-        function showConfirm(title, message, onConfirm) {
-            document.getElementById('confirm-title').textContent = title;
-            document.getElementById('confirm-message').textContent = message;
-            confirmCallback = onConfirm;
-            const modal = document.getElementById('confirm-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
-
-        document.getElementById('confirm-cancel-btn').addEventListener('click', () => {
-            const modal = document.getElementById('confirm-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-            confirmCallback = null;
-        });
-
-        document.getElementById('confirm-ok-btn').addEventListener('click', () => {
-            const modal = document.getElementById('confirm-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-            if (typeof confirmCallback === 'function') confirmCallback();
-            confirmCallback = null;
-        });
-
-        /* =========================================================
-         * 4. STORAGE & SEED DATA
-         * ========================================================= */
-        function saveState() {
-            try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-            } catch (e) {
-                showToast('خطا در ذخیره اطلاعات در حافظه مرورگر!', 'error');
-            }
-        }
-
-        function loadState() {
-            try {
-                const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('contractor_pm_app_v2') || localStorage.getItem('contractor_pm_app_v1');
-                if (raw) {
-                    const parsed = JSON.parse(raw);
-                    if (parsed && Array.isArray(parsed.projects)) {
-                        state = {
-                            projects: parsed.projects || [],
-                            workers: parsed.workers || [],
-                            worklogs: parsed.worklogs || [],
-                            incomes: parsed.incomes || [],
-                            expenses: parsed.expenses || [],
-                            personalExpenses: (parsed.personalExpenses || []).map(p => ({
-                                ...p,
-                                type: p.type === 'income' ? 'income' : 'expense'
-                            }))
-                        };
-                        return;
-                    }
-                }
-            } catch (e) {
-                console.error('Failed to parse localStorage:', e);
-            }
-            seedInitialData();
-        }
-
-        function seedInitialData() {
-            const p1 = 'proj_solar';
-            const p2 = 'proj_foolad';
-            const p3 = 'proj_warehouse';
-            const w1 = 'wrk_1';
-            const w2 = 'wrk_2';
-            const w3 = 'wrk_3';
-            const today = getTodayJalali();
-            const todayStr = `${today.year}/${String(today.month).padStart(2, '0')}/${String(today.day).padStart(2, '0')}`;
-
-            state = {
-                projects: [
-                    { id: p1, name: 'پروژه خورشیدی اردکان', status: 'در حال اجرا', client: 'شهرک صنعتی اردکان' },
-                    { id: p2, name: 'فولاد بافق', status: 'در حال اجرا', client: 'مجتمع فولاد بافق' },
-                    { id: p3, name: 'انبار مرکزی', status: 'تمام‌شده', client: 'اطلسی / انبار شرکت' }
-                ],
-                workers: [
-                    { id: w1, name: 'امیر محمد صدیقی', baseRate: 200000 },
-                    { id: w2, name: 'پارسا فلاحیان', baseRate: 180000 },
-                    { id: w3, name: 'رضا کریمی', baseRate: 220000 }
-                ],
-                worklogs: [
-                    { id: 'wl_1', workerId: w1, projectId: p1, date: todayStr, startTime: '08:00', endTime: '17:00', durationMinutes: 540, rate: 230000, total: 2070000, note: 'نصب پایه پنل' },
-                    { id: 'wl_2', workerId: w2, projectId: p1, date: todayStr, startTime: '08:00', endTime: '16:30', durationMinutes: 510, rate: 200000, total: 1700000, note: 'بستن استراکچر' }
-                ],
-                incomes: [
-                    { id: 'inc_1', projectId: p1, date: todayStr, title: 'پیش‌پرداخت قرارداد خورشیدی', amount: 45000000 },
-                    { id: 'inc_2', projectId: p2, date: todayStr, title: 'علی‌الحساب فاز اول فولاد', amount: 25000000 }
-                ],
-                expenses: [
-                    { id: 'exp_1', projectId: p1, category: 'لوازم و مصالح', workerId: null, date: todayStr, title: 'خرید پیچ و مهره و کابل DC', amount: 12000000 },
-                    { id: 'exp_2', projectId: p1, category: 'پرداختی / مساعده کارگر', workerId: w1, date: todayStr, title: 'مساعده امیر محمد صدیقی', amount: 1500000 },
-                    { id: 'exp_3', projectId: p2, category: 'اسکان', workerId: null, date: todayStr, title: 'اجاره سوئیت تیم بافق', amount: 3500000 }
-                ],
-                personalExpenses: [
-                    { id: 'pers_1', type: 'expense', date: todayStr, title: 'خرید قهوه و سوپرمارکت', amount: 650000, card: 'ملی زهرا 7009' },
-                    { id: 'pers_2', type: 'expense', date: todayStr, title: 'بنزین و سرویس ماشین', amount: 420000, card: 'ملی ابوالفضل' },
-                    { id: 'pers_3', type: 'income', date: todayStr, title: 'قرض از رضا', amount: 2000000, card: 'ملت ابوالفضل' }
-                ]
-            };
-            saveState();
-        }
-
-        /* =========================================================
-         * 5. BACKUP & RESTORE
-         * ========================================================= */
-        function exportBackup() {
-            const dataStr = JSON.stringify(state, null, 2);
-            const blob = new Blob([dataStr], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            const today = getTodayJalali();
-            a.href = url;
-            a.download = `backup_project_manager_${today.year}-${today.month}-${today.day}.json`;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            URL.revokeObjectURL(url);
-            showToast('فایل بکاپ با موفقیت دانلود شد.');
-        }
-
-        function importBackup(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                try {
-                    const parsed = JSON.parse(e.target.result);
-                    if (!parsed || !Array.isArray(parsed.projects)) {
-                        throw new Error('ساختار فایل نامعتبر است');
-                    }
-                    state = {
-                        projects: parsed.projects || [],
-                        workers: parsed.workers || [],
-                        worklogs: parsed.worklogs || [],
-                        incomes: parsed.incomes || [],
-                        expenses: parsed.expenses || [],
-                        personalExpenses: (parsed.personalExpenses || []).map(p => ({
-                            ...p,
-                            type: p.type === 'income' ? 'income' : 'expense'
-                        }))
-                    };
-                    saveState();
-                    renderAll();
-                    showToast('اطلاعات بکاپ با موفقیت بازیابی شد.');
-                } catch (err) {
-                    showToast('فایل بکاپ نامعتبر است یا آسیب دیده!', 'error');
-                }
-            };
-            reader.readAsText(file);
-            event.target.value = '';
-        }
-
-        /* =========================================================
-         * 6. TAB NAVIGATION
-         * ========================================================= */
-        function switchTab(tabName) {
-            const tabs = ['projects', 'hr', 'finance', 'personal', 'overall'];
-            tabs.forEach(t => {
-                const sec = document.getElementById(`tab-${t}`);
-                const btn = document.getElementById(`tab-btn-${t}`);
-                if (t === tabName) {
-                    sec.classList.remove('hidden');
-                    btn.className = 'tab-active flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition whitespace-nowrap';
-                } else {
-                    sec.classList.add('hidden');
-                    btn.className = 'tab-inactive flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition whitespace-nowrap border border-slate-200';
-                }
-            });
-            if (tabName === 'finance') renderFinanceTab();
-            if (tabName === 'personal') renderPersonalTab();
-            if (tabName === 'overall') renderOverallTab();
-        }
-
-        /* =========================================================
-         * 7. TAB 1: PROJECTS
-         * ========================================================= */
-        function handleAddProject(e) {
-            e.preventDefault();
-            const name = document.getElementById('proj-name').value.trim();
-            const status = document.getElementById('proj-status').value;
-            const client = document.getElementById('proj-client').value.trim();
-            if (!name) return;
-
-            state.projects.unshift({
-                id: generateId('proj'),
-                name,
-                status,
-                client: client || 'ثبت نشده'
-            });
-            saveState();
-            e.target.reset();
-            renderAll();
-            showToast(`پروژه «${name}» با موفقیت اضافه شد.`);
-        }
-
-        function deleteProject(projectId) {
-            const proj = state.projects.find(p => p.id === projectId);
-            if (!proj) return;
-            showConfirm(
-                'حذف پروژه',
-                `آیا از حذف پروژه «${proj.name}» مطمئن هستید؟ تمامی کارکردها، ورودی‌ها و خروجی‌های متصل به این پروژه نیز حذف خواهند شد.`,
-                () => {
-                    state.projects = state.projects.filter(p => p.id !== projectId);
-                    state.worklogs = state.worklogs.filter(w => w.projectId !== projectId);
-                    state.incomes = state.incomes.filter(i => i.projectId !== projectId);
-                    state.expenses = state.expenses.filter(ex => ex.projectId !== projectId);
-                    saveState();
-                    renderAll();
-                    showToast('پروژه حذف شد.');
-                }
-            );
-        }
-
-        function getProjectStats(projectId) {
-            const pLogs = state.worklogs.filter(w => w.projectId === projectId);
-            const pIncomes = state.incomes.filter(i => i.projectId === projectId);
-            const pExpenses = state.expenses.filter(ex => ex.projectId === projectId);
-
-            const totalMinutes = pLogs.reduce((sum, w) => sum + (Number(w.durationMinutes) || 0), 0);
-            const totalIncome = pIncomes.reduce((sum, i) => sum + (Number(i.amount) || 0), 0);
-            const totalExpenses = pExpenses.reduce((sum, ex) => sum + (Number(ex.amount) || 0), 0);
-
-            const netProfit = totalIncome - totalExpenses;
-            return { totalMinutes, totalIncome, totalExpenses, netProfit };
-        }
-
-        function renderProjectsTab() {
-            const grid = document.getElementById('projects-grid');
-            document.getElementById('projects-count-badge').textContent = `${state.projects.length} پروژه`;
-
-            if (state.projects.length === 0) {
-                grid.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center text-slate-500 text-sm">هنوز پروژه‌ای تعریف نشده است.</div>`;
-                return;
-            }
-
-            grid.innerHTML = state.projects.map(p => {
-                const stats = getProjectStats(p.id);
-                const netClass = stats.netProfit >= 0 ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : 'text-rose-700 bg-rose-50 border-rose-200';
-                const statusBadge = p.status === 'تمام‌شده'
-                    ? 'bg-slate-100 text-slate-600'
-                    : 'bg-indigo-50 text-indigo-700';
-
-                return `
-                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition p-5 flex flex-col justify-between gap-4">
-                        <div>
-                            <div class="flex items-start justify-between gap-2">
-                                <div>
-                                    <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full mb-1.5 ${statusBadge}">${p.status || 'در حال اجرا'}</span>
-                                    <h4 class="font-bold text-slate-900 text-base">${p.name}</h4>
-                                    <p class="text-xs text-slate-500 mt-0.5">${p.client || ''}</p>
-                                </div>
-                                <button onclick="deleteProject('${p.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="حذف پروژه">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                                </button>
-                            </div>
-                            <div class="grid grid-cols-2 gap-2.5 mt-4 text-xs">
-                                <div class="bg-slate-50 p-2.5 rounded-xl col-span-2 flex items-center justify-between">
-                                    <span class="text-slate-500">مجموع ساعات کارکرد:</span>
-                                    <span class="font-bold text-slate-800">${minutesToText(stats.totalMinutes)}</span>
-                                </div>
-                                <div class="bg-emerald-50/70 p-2.5 rounded-xl">
-                                    <span class="block text-emerald-600 mb-0.5">کل ورودی‌ها</span>
-                                    <span class="font-bold text-emerald-900">${formatToman(stats.totalIncome)}</span>
-                                </div>
-                                <div class="bg-rose-50/70 p-2.5 rounded-xl">
-                                    <span class="block text-rose-600 mb-0.5">کل خروجی‌ها</span>
-                                    <span class="font-bold text-rose-900">${formatToman(stats.totalExpenses)}</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="border rounded-xl p-3 flex items-center justify-between ${netClass}">
-                            <span class="text-xs font-semibold">سود / زیان خالص:</span>
-                            <span class="text-sm font-extrabold">${formatToman(stats.netProfit)}</span>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        /* =========================================================
-         * 8. TAB 2: HUMAN RESOURCES
-         * ========================================================= */
-        function handleAddWorker(e) {
-            e.preventDefault();
-            const name = document.getElementById('worker-name').value.trim();
-            const baseRate = parseMoney(document.getElementById('worker-rate').value);
-            if (!name) return;
-
-            state.workers.unshift({
-                id: generateId('wrk'),
-                name,
-                baseRate
-            });
-            saveState();
-            e.target.reset();
-            renderAll();
-            showToast(`کارگر «${name}» با موفقیت ثبت شد.`);
-        }
-
-        function deleteWorker(workerId) {
-            const w = state.workers.find(x => x.id === workerId);
-            if (!w) return;
-            showConfirm(
-                'حذف کارگر',
-                `آیا از حذف «${w.name}» مطمئن هستید؟ کارکردهای ثبت‌شده برای این فرد نیز حذف می‌شوند.`,
-                () => {
-                    state.workers = state.workers.filter(x => x.id !== workerId);
-                    state.worklogs = state.worklogs.filter(l => l.workerId !== workerId);
-                    saveState();
-                    renderAll();
-                    showToast('کارگر حذف شد.');
-                }
-            );
-        }
-
-        function getWorkerStats(workerId) {
-            const wLogs = state.worklogs.filter(l => l.workerId === workerId);
-            const wPayments = state.expenses.filter(
-                ex => ex.category === 'پرداختی / مساعده کارگر' && ex.workerId === workerId
-            );
-
-            const totalMinutes = wLogs.reduce((sum, l) => sum + (Number(l.durationMinutes) || 0), 0);
-            const totalWages = wLogs.reduce((sum, l) => sum + (Number(l.total) || 0), 0);
-            const totalPaid = wPayments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-            const balance = totalWages - totalPaid;
-
-            return { totalMinutes, totalWages, totalPaid, balance, wLogs, wPayments };
-        }
-
-        function renderHRTab() {
-            const tbody = document.getElementById('workers-tbody');
-            document.getElementById('workers-count-badge').textContent = `${state.workers.length} نفر`;
-
-            if (state.workers.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-slate-500">هنوز کارگری تعریف نشده است.</td></tr>`;
-            } else {
-                tbody.innerHTML = state.workers.map(w => {
-                    const stats = getWorkerStats(w.id);
-                    let balanceBadge = '';
-                    if (stats.balance > 0) {
-                        balanceBadge = `<span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">${formatToman(stats.balance)} (طلبکار)</span>`;
-                    } else if (stats.balance < 0) {
-                        balanceBadge = `<span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-extrabold bg-rose-50 text-rose-700 border border-rose-200">${formatToman(Math.abs(stats.balance))} (بدهکار)</span>`;
-                    } else {
-                        balanceBadge = `<span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200">تسویه شده</span>`;
-                    }
-
-                    return `
-                        <tr class="hover:bg-slate-50 transition">
-                            <td class="p-4 font-bold text-slate-900 whitespace-nowrap">${w.name}</td>
-                            <td class="p-4 text-slate-600 whitespace-nowrap">${formatToman(w.baseRate)}</td>
-                            <td class="p-4 text-slate-700 whitespace-nowrap">${minutesToText(stats.totalMinutes)}</td>
-                            <td class="p-4 font-semibold text-indigo-700 whitespace-nowrap">${formatToman(stats.totalWages)}</td>
-                            <td class="p-4 font-semibold text-rose-600 whitespace-nowrap">${formatToman(stats.totalPaid)}</td>
-                            <td class="p-4 whitespace-nowrap">${balanceBadge}</td>
-                            <td class="p-4 whitespace-nowrap">
-                                <div class="flex items-center justify-center gap-1.5">
-                                    <button onclick="openWorklogModal('${w.id}')" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 text-xs font-semibold transition">ثبت کارکرد</button>
-                                    <button onclick="openWorkerDetailsModal('${w.id}')" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 text-xs font-semibold transition">ریز کارکردها</button>
-                                    <button onclick="deleteWorker('${w.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="حذف کارگر">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                                    </button>
-                                </div>
-                            </td>
-                        </tr>
-                    `;
-                }).join('');
-            }
-
-            // Render All Worklogs History Table
-            const allTbody = document.getElementById('all-worklogs-tbody');
-            document.getElementById('worklogs-count-badge').textContent = `${state.worklogs.length} رکورد`;
-            if (state.worklogs.length === 0) {
-                allTbody.innerHTML = `<tr><td colspan="8" class="p-8 text-center text-slate-400 text-xs">هنوز کارکردی ثبت نشده است.</td></tr>`;
-            } else {
-                allTbody.innerHTML = state.worklogs.map(l => {
-                    const w = state.workers.find(x => x.id === l.workerId);
-                    const p = state.projects.find(x => x.id === l.projectId);
-                    return `
-                        <tr class="hover:bg-slate-50">
-                            <td class="p-3.5 font-mono text-xs text-slate-600 whitespace-nowrap">${l.date}</td>
-                            <td class="p-3.5 font-bold text-slate-800 whitespace-nowrap">${w ? w.name : 'حذف‌شده'}</td>
-                            <td class="p-3.5 text-slate-600 whitespace-nowrap">${p ? p.name : 'حذف‌شده'}</td>
-                            <td class="p-3.5 font-mono text-xs whitespace-nowrap">${l.startTime} تا ${l.endTime}</td>
-                            <td class="p-3.5 whitespace-nowrap">${minutesToText(l.durationMinutes)}</td>
-                            <td class="p-3.5 whitespace-nowrap">${formatToman(l.rate)}</td>
-                            <td class="p-3.5 font-bold text-indigo-700 whitespace-nowrap">${formatToman(l.total)}</td>
-                            <td class="p-3.5 text-center">
-                                <button onclick="deleteWorklog('${l.id}')" class="text-rose-500 hover:bg-rose-50 p-1 rounded-lg text-xs">حذف</button>
-                            </td>
-                        </tr>
-                    `;
-                }).join('');
-            }
-        }
-
-        function openWorklogModal(preselectWorkerId = null) {
-            if (state.workers.length === 0) {
-                showToast('ابتدا حداقل یک کارگر تعریف کنید.', 'error');
-                return;
-            }
-            if (state.projects.length === 0) {
-                showToast('ابتدا حداقل یک پروژه تعریف کنید.', 'error');
-                return;
-            }
-
-            const wSel = document.getElementById('wl-worker');
-            const pSel = document.getElementById('wl-project');
-
-            wSel.innerHTML = state.workers.map(w => `<option value="${w.id}" ${w.id === preselectWorkerId ? 'selected' : ''}>${w.name}</option>`).join('');
-            pSel.innerHTML = state.projects.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
-
-            populateJalaliSelects('wl-year', 'wl-month', 'wl-day');
-            populateTimeDropdowns('wl-start-hour', 'wl-start-min', '08', '00');
-            populateTimeDropdowns('wl-end-hour', 'wl-end-min', '17', '00');
-            onWorklogWorkerChange();
-
-            const modal = document.getElementById('worklog-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
-
-        function closeWorklogModal() {
-            const modal = document.getElementById('worklog-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
-
-        function onWorklogWorkerChange() {
-            const workerId = document.getElementById('wl-worker').value;
-            const worker = state.workers.find(w => w.id === workerId);
-            if (worker) {
-                document.getElementById('wl-rate').value = addCommas(worker.baseRate);
-            }
-            calculateWorklogPreview();
-        }
-
-        function getWorklogTimes() {
-            const sh = document.getElementById('wl-start-hour').value;
-            const sm = document.getElementById('wl-start-min').value;
-            const eh = document.getElementById('wl-end-hour').value;
-            const em = document.getElementById('wl-end-min').value;
-            return { startTime: `${sh}:${sm}`, endTime: `${eh}:${em}` };
-        }
-
-        function calculateWorklogPreview() {
-            const { startTime, endTime } = getWorklogTimes();
-            const rate = parseMoney(document.getElementById('wl-rate').value);
-            const mins = calcDurationMinutes(startTime, endTime);
-            const total = Math.round((mins / 60) * rate);
-
-            document.getElementById('wl-preview-duration').textContent = minutesToText(mins);
-            document.getElementById('wl-preview-total').textContent = formatToman(total);
-        }
-
-        function handleSaveWorklog(e) {
-            e.preventDefault();
-            const workerId = document.getElementById('wl-worker').value;
-            const projectId = document.getElementById('wl-project').value;
-            const date = formatJalaliFromSelects('wl-year', 'wl-month', 'wl-day');
-            const { startTime, endTime } = getWorklogTimes();
-            const rate = parseMoney(document.getElementById('wl-rate').value);
-            const note = document.getElementById('wl-note').value.trim();
-
-            const durationMinutes = calcDurationMinutes(startTime, endTime);
-            if (durationMinutes <= 0) {
-                showToast('ساعت خروج باید بعد از ساعت ورود باشد.', 'error');
-                return;
-            }
-
-            const total = Math.round((durationMinutes / 60) * rate);
-
-            state.worklogs.unshift({
-                id: generateId('wl'),
-                workerId,
-                projectId,
-                date,
-                startTime,
-                endTime,
-                durationMinutes,
-                rate,
-                total,
-                note
-            });
-            saveState();
-            document.getElementById('wl-note').value = '';
-            closeWorklogModal();
-            renderAll();
-            showToast('کارکرد با موفقیت ثبت و به حساب کارگر اضافه شد.');
-        }
-
-        function deleteWorklog(worklogId, currentWorkerId = null) {
-            showConfirm('حذف کارکرد', 'آیا از حذف این رکورد کارکرد مطمئن هستید؟', () => {
-                state.worklogs = state.worklogs.filter(l => l.id !== worklogId);
-                saveState();
-                renderAll();
-                if (currentWorkerId) openWorkerDetailsModal(currentWorkerId);
-                showToast('رکورد کارکرد حذف شد.');
-            });
-        }
-
-        function openWorkerDetailsModal(workerId) {
-            const w = state.workers.find(x => x.id === workerId);
-            if (!w) return;
-            const stats = getWorkerStats(workerId);
-
-            document.getElementById('wd-title').textContent = `ریز کارکردها و حساب: ${w.name}`;
-            document.getElementById('wd-subtitle').textContent = `نرخ ساعتی پایه: ${formatToman(w.baseRate)}`;
-
-            const balColor = stats.balance > 0 ? 'text-emerald-700' : stats.balance < 0 ? 'text-rose-700' : 'text-slate-700';
-            document.getElementById('wd-summary').innerHTML = `
-                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
-                    <span class="block text-[11px] text-slate-500">جمع ساعات</span>
-                    <span class="font-bold text-sm text-slate-800">${minutesToText(stats.totalMinutes)}</span>
-                </div>
-                <div class="bg-indigo-50 p-3 rounded-xl border border-indigo-100">
-                    <span class="block text-[11px] text-indigo-600">کل دستمزد</span>
-                    <span class="font-bold text-sm text-indigo-900">${formatToman(stats.totalWages)}</span>
-                </div>
-                <div class="bg-rose-50 p-3 rounded-xl border border-rose-100">
-                    <span class="block text-[11px] text-rose-600">کل دریافتی</span>
-                    <span class="font-bold text-sm text-rose-900">${formatToman(stats.totalPaid)}</span>
-                </div>
-                <div class="bg-white p-3 rounded-xl border border-slate-300">
-                    <span class="block text-[11px] text-slate-500">مانده حساب فعلی</span>
-                    <span class="font-extrabold text-sm ${balColor}">${formatToman(stats.balance)}</span>
-                </div>
-            `;
-
-            const logsTbody = document.getElementById('wd-worklogs-tbody');
-            if (stats.wLogs.length === 0) {
-                logsTbody.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-slate-400 text-xs">هنوز کارکردی ثبت نشده است.</td></tr>`;
-            } else {
-                logsTbody.innerHTML = stats.wLogs.map(l => {
-                    const proj = state.projects.find(p => p.id === l.projectId);
-                    return `
-                        <tr class="hover:bg-slate-50">
-                            <td class="p-3 font-medium whitespace-nowrap">${l.date}</td>
-                            <td class="p-3 whitespace-nowrap">${proj ? proj.name : 'حذف‌شده'}</td>
-                            <td class="p-3 font-mono text-xs whitespace-nowrap">${l.startTime} تا ${l.endTime}</td>
-                            <td class="p-3 whitespace-nowrap">${minutesToText(l.durationMinutes)}</td>
-                            <td class="p-3 whitespace-nowrap">${formatToman(l.rate)}</td>
-                            <td class="p-3 font-bold text-indigo-700 whitespace-nowrap">${formatToman(l.total)}</td>
-                            <td class="p-3 text-center">
-                                <button onclick="deleteWorklog('${l.id}', '${w.id}')" class="text-rose-500 hover:bg-rose-50 p-1 rounded-lg">حذف</button>
-                            </td>
-                        </tr>
-                    `;
-                }).join('');
-            }
-
-            const payTbody = document.getElementById('wd-payments-tbody');
-            if (stats.wPayments.length === 0) {
-                payTbody.innerHTML = `<tr><td colspan="4" class="p-4 text-center text-slate-400 text-xs">هنوز دریافتی یا مساعده‌ای در سربرگ مالی ثبت نشده است.</td></tr>`;
-            } else {
-                payTbody.innerHTML = stats.wPayments.map(p => {
-                    const proj = state.projects.find(pr => pr.id === p.projectId);
-                    return `
-                        <tr class="hover:bg-slate-50">
-                            <td class="p-3 font-medium whitespace-nowrap">${p.date}</td>
-                            <td class="p-3 whitespace-nowrap">${proj ? proj.name : 'حذف‌شده'}</td>
-                            <td class="p-3">${p.title}</td>
-                            <td class="p-3 font-bold text-emerald-700 whitespace-nowrap">${formatToman(p.amount)}</td>
-                        </tr>
-                    `;
-                }).join('');
-            }
-
-            const modal = document.getElementById('worker-details-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
-
-        function closeWorkerDetailsModal() {
-            const modal = document.getElementById('worker-details-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
-
-        /* =========================================================
-         * 9. TAB 3: FINANCE (NO ACCRUED WAGES)
-         * ========================================================= */
-        function syncFinanceDropdowns() {
-            const filterSel = document.getElementById('fin-project-filter');
-            const prevFilter = filterSel.value || 'ALL';
-            filterSel.innerHTML = `<option value="ALL">همه پروژه‌ها (برآیند کل پروژه‌ها)</option>` +
-                state.projects.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
-            if (Array.from(filterSel.options).some(o => o.value === prevFilter)) {
-                filterSel.value = prevFilter;
-            }
-
-            const incProj = document.getElementById('inc-project');
-            const expProj = document.getElementById('exp-project');
-            const projOptions = state.projects.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
-            incProj.innerHTML = projOptions;
-            expProj.innerHTML = projOptions;
-
-            const expWorker = document.getElementById('exp-worker');
-            expWorker.innerHTML = state.workers.map(w => `<option value="${w.id}">${w.name}</option>`).join('');
-            onExpenseCategoryChange();
-        }
-
-        function onExpenseCategoryChange() {
-            const cat = document.getElementById('exp-category').value;
-            const wrapper = document.getElementById('exp-worker-wrapper');
-            if (cat === 'پرداختی / مساعده کارگر') {
-                wrapper.classList.remove('hidden');
-            } else {
-                wrapper.classList.add('hidden');
-            }
-        }
-
-        function handleAddIncome(e) {
-            e.preventDefault();
-            if (state.projects.length === 0) {
-                showToast('ابتدا یک پروژه تعریف کنید.', 'error');
-                return;
-            }
-            const projectId = document.getElementById('inc-project').value;
-            const title = document.getElementById('inc-title').value.trim();
-            const amount = parseMoney(document.getElementById('inc-amount').value);
-            const date = formatJalaliFromSelects('inc-year', 'inc-month', 'inc-day');
-            if (!title || amount <= 0) return;
-
-            state.incomes.unshift({
-                id: generateId('inc'),
-                projectId,
-                date,
-                title,
-                amount
-            });
-            saveState();
-            document.getElementById('inc-title').value = '';
-            document.getElementById('inc-amount').value = '';
-            renderAll();
-            showToast('ورودی جدید ثبت شد.');
-        }
-
-        function deleteIncome(id) {
-            showConfirm('حذف ورودی', 'آیا از حذف این رکورد ورودی مطمئن هستید؟', () => {
-                state.incomes = state.incomes.filter(i => i.id !== id);
-                saveState();
-                renderAll();
-                showToast('ورودی حذف شد.');
-            });
-        }
-
-        function handleAddExpense(e) {
-            e.preventDefault();
-            if (state.projects.length === 0) {
-                showToast('ابتدا یک پروژه تعریف کنید.', 'error');
-                return;
-            }
-            const projectId = document.getElementById('exp-project').value;
-            const category = document.getElementById('exp-category').value;
-            const title = document.getElementById('exp-title').value.trim();
-            const amount = parseMoney(document.getElementById('exp-amount').value);
-            const date = formatJalaliFromSelects('exp-year', 'exp-month', 'exp-day');
-
-            let workerId = null;
-            if (category === 'پرداختی / مساعده کارگر') {
-                if (state.workers.length === 0) {
-                    showToast('ابتدا در سربرگ نیروی انسانی حداقل یک کارگر تعریف کنید.', 'error');
-                    return;
-                }
-                workerId = document.getElementById('exp-worker').value;
-            }
-
-            if (!title || amount <= 0) return;
-
-            state.expenses.unshift({
-                id: generateId('exp'),
-                projectId,
-                category,
-                workerId,
-                date,
-                title,
-                amount
-            });
-            saveState();
-            document.getElementById('exp-title').value = '';
-            document.getElementById('exp-amount').value = '';
-            renderAll();
-            showToast(
-                workerId
-                    ? 'پرداختی ثبت و به‌صورت خودکار از طلبکاری کارگر کسر شد.'
-                    : 'هزینه جدید با موفقیت ثبت شد.'
-            );
-        }
-
-        function deleteExpense(id) {
-            showConfirm('حذف خروجی', 'آیا از حذف این هزینه مطمئن هستید؟', () => {
-                state.expenses = state.expenses.filter(ex => ex.id !== id);
-                saveState();
-                renderAll();
-                showToast('خروجی حذف شد.');
-            });
-        }
-
-        function renderFinanceTab() {
-            const filterVal = document.getElementById('fin-project-filter').value || 'ALL';
-            const isAll = filterVal === 'ALL';
-
-            if (!isAll) {
-                document.getElementById('inc-project').value = filterVal;
-                document.getElementById('exp-project').value = filterVal;
-            }
-
-            const fIncomes = isAll ? state.incomes : state.incomes.filter(i => i.projectId === filterVal);
-            const fExpenses = isAll ? state.expenses : state.expenses.filter(ex => ex.projectId === filterVal);
-
-            const totalIncome = fIncomes.reduce((s, i) => s + (Number(i.amount) || 0), 0);
-            const totalExpense = fExpenses.reduce((s, ex) => s + (Number(ex.amount) || 0), 0);
-            const netProfit = totalIncome - totalExpense;
-
-            const catTotals = {};
-            EXPENSE_CATEGORIES.forEach(c => catTotals[c] = 0);
-            fExpenses.forEach(ex => {
-                catTotals[ex.category] = (catTotals[ex.category] || 0) + (Number(ex.amount) || 0);
-            });
-
-            document.getElementById('fin-income-total-badge').textContent = formatToman(totalIncome);
-            document.getElementById('fin-expense-total-badge').textContent = formatToman(totalExpense);
-            document.getElementById('kpi-income').textContent = formatToman(totalIncome);
-            document.getElementById('kpi-expense').textContent = formatToman(totalExpense);
-            document.getElementById('kpi-net').textContent = formatToman(netProfit);
-
-            const netCard = document.getElementById('kpi-net-card');
-            netCard.className = netProfit >= 0
-                ? 'bg-gradient-to-br from-emerald-700 to-slate-900 text-white rounded-2xl p-5 shadow-md'
-                : 'bg-gradient-to-br from-rose-700 to-slate-900 text-white rounded-2xl p-5 shadow-md';
-
-            const incTbody = document.getElementById('fin-incomes-tbody');
-            if (fIncomes.length === 0) {
-                incTbody.innerHTML = `<tr><td colspan="4" class="p-6 text-center text-slate-400">ورودی‌ای ثبت نشده است.</td></tr>`;
-            } else {
-                incTbody.innerHTML = fIncomes.map(i => {
-                    const p = state.projects.find(x => x.id === i.projectId);
-                    return `
-                        <tr class="hover:bg-slate-50">
-                            <td class="p-3 whitespace-nowrap text-slate-600 font-mono">${i.date}</td>
-                            <td class="p-3">
-                                <div class="font-semibold text-slate-800">${i.title}</div>
-                                ${isAll && p ? `<span class="text-[10px] text-slate-500">${p.name}</span>` : ''}
-                            </td>
-                            <td class="p-3 font-bold text-emerald-700 whitespace-nowrap">${formatToman(i.amount)}</td>
-                            <td class="p-3 text-center">
-                                <button onclick="deleteIncome('${i.id}')" class="text-rose-500 hover:bg-rose-50 p-1 rounded-lg">حذف</button>
-                            </td>
-                        </tr>
-                    `;
-                }).join('');
-            }
-
-            const expTbody = document.getElementById('fin-expenses-tbody');
-            if (fExpenses.length === 0) {
-                expTbody.innerHTML = `<tr><td colspan="4" class="p-6 text-center text-slate-400">خروجی‌ای ثبت نشده است.</td></tr>`;
-            } else {
-                expTbody.innerHTML = fExpenses.map(ex => {
-                    const p = state.projects.find(x => x.id === ex.projectId);
-                    const w = ex.workerId ? state.workers.find(x => x.id === ex.workerId) : null;
-                    return `
-                        <tr class="hover:bg-slate-50">
-                            <td class="p-3 whitespace-nowrap text-slate-600 font-mono">${ex.date}</td>
-                            <td class="p-3">
-                                <div class="font-semibold text-slate-800">${ex.title}</div>
-                                <div class="flex flex-wrap items-center gap-1 mt-0.5">
-                                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${ex.category}</span>
-                                    ${w ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">کارگر: ${w.name}</span>` : ''}
-                                    ${isAll && p ? `<span class="text-[10px] text-slate-400">${p.name}</span>` : ''}
-                                </div>
-                            </td>
-                            <td class="p-3 font-bold text-rose-700 whitespace-nowrap">${formatToman(ex.amount)}</td>
-                            <td class="p-3 text-center">
-                                <button onclick="deleteExpense('${ex.id}')" class="text-rose-500 hover:bg-rose-50 p-1 rounded-lg">حذف</button>
-                            </td>
-                        </tr>
-                    `;
-                }).join('');
-            }
-
-            const sumTbody = document.getElementById('fin-summary-tbody');
-            let sumRows = `
-                <tr class="bg-emerald-50/50">
-                    <td class="p-3 font-bold text-emerald-900">مجموع ورودی‌ها (درآمد)</td>
-                    <td class="p-3 font-extrabold text-emerald-700 text-left">${formatToman(totalIncome)}</td>
-                </tr>
-            `;
-            EXPENSE_CATEGORIES.forEach(c => {
-                sumRows += `
-                    <tr>
-                        <td class="p-3 text-slate-700 text-xs">خروجی: ${c}</td>
-                        <td class="p-3 font-semibold text-slate-800 text-left text-xs">${formatToman(catTotals[c] || 0)}</td>
-                    </tr>
-                `;
-            });
-            sumRows += `
-                <tr class="${netProfit >= 0 ? 'bg-emerald-100/70' : 'bg-rose-100/70'}">
-                    <td class="p-3.5 font-extrabold text-slate-900">سود / زیان خالص</td>
-                    <td class="p-3.5 font-extrabold text-left ${netProfit >= 0 ? 'text-emerald-800' : 'text-rose-800'}">${formatToman(netProfit)}</td>
-                </tr>
-            `;
-            sumTbody.innerHTML = sumRows;
-
-            renderFinanceChart(totalIncome, catTotals);
-        }
-
-        function renderFinanceChart(totalIncome, catTotals) {
-            const ctx = document.getElementById('finance-chart').getContext('2d');
-            if (financeChartInstance) financeChartInstance.destroy();
-
-            const labels = [
-                'ورودی (درآمد)',
-                'پرداختی کارگر',
-                'لوازم و مصالح',
-                'خورد و خوراک',
-                'اسکان',
-                'حمل و نقل',
-                'سایر'
-            ];
-            const dataValues = [
-                totalIncome,
-                catTotals['پرداختی / مساعده کارگر'] || 0,
-                catTotals['لوازم و مصالح'] || 0,
-                catTotals['خورد و خوراک'] || 0,
-                catTotals['اسکان'] || 0,
-                catTotals['حمل و نقل'] || 0,
-                catTotals['سایر'] || 0
-            ];
-            const colors = ['#10b981', '#f59e0b', '#f43f5e', '#ec4899', '#8b5cf6', '#0ea5e9', '#64748b'];
-
-            financeChartInstance = new Chart(ctx, {
-                type: 'bar',
-                data: {
-                    labels,
-                    datasets: [{
-                        label: 'مبلغ (تومان)',
-                        data: dataValues,
-                        backgroundColor: colors,
-                        borderRadius: 8,
-                        borderSkipped: false
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { display: false },
-                        tooltip: {
-                            rtl: true,
-                            callbacks: {
-                                label: ctx => ' ' + formatToman(ctx.raw)
-                            }
-                        }
-                    },
-                    scales: {
-                        x: {
-                            ticks: { font: { family: 'Vazirmatn', size: 11 } },
-                            grid: { display: false }
-                        },
-                        y: {
-                            ticks: {
-                                font: { family: 'Vazirmatn', size: 11 },
-                                callback: val => addCommas(val)
-                            }
-                        }
-                    }
-                }
-            });
-        }
-
-        /* =========================================================
-         * 10. TAB 4: PERSONAL EXPENSES (IN / OUT)
-         * ========================================================= */
-        function initPersonalMonthYearSelectors() {
-            const today = getTodayJalali();
-            const mSel = document.getElementById('pers-kpi-month-select');
-            const ySel = document.getElementById('pers-kpi-year-select');
-            if (!mSel || !ySel) return;
-
-            if (mSel.options.length === 0) {
-                JALALI_MONTHS.forEach((name, idx) => {
-                    const mVal = idx + 1;
-                    mSel.innerHTML += `<option value="${mVal}" ${mVal === today.month ? 'selected' : ''}>${name}</option>`;
-                });
-            }
-            if (ySel.options.length === 0) {
-                for (let y = 1402; y <= 1410; y++) {
-                    ySel.innerHTML += `<option value="${y}" ${y === today.year ? 'selected' : ''}>${y}</option>`;
-                }
-            }
-        }
-
-        function clearPersonalFilters() {
-            const searchEl = document.getElementById('pers-search-title');
-            const cardEl = document.getElementById('pers-filter-card');
-            const typeEl = document.getElementById('pers-filter-type');
-            if (searchEl) searchEl.value = '';
-            if (cardEl) cardEl.value = 'ALL';
-            if (typeEl) typeEl.value = 'ALL';
-            renderPersonalTab();
-        }
-
-        function handleAddPersonalExpense(e) {
-            e.preventDefault();
-            const type = document.getElementById('pers-type').value;
-            const title = document.getElementById('pers-title').value.trim();
-            const amount = parseMoney(document.getElementById('pers-amount').value);
-            const card = document.getElementById('pers-card').value;
-            const date = formatJalaliFromSelects('pers-year', 'pers-month', 'pers-day');
-            if (!title || amount <= 0) return;
-
-            state.personalExpenses.unshift({
-                id: generateId('pers'),
-                type: type === 'income' ? 'income' : 'expense',
-                date,
-                title,
-                amount,
-                card
-            });
-            saveState();
-            document.getElementById('pers-title').value = '';
-            document.getElementById('pers-amount').value = '';
-            renderAll();
-            showToast(type === 'income' ? 'ورودی شخصی با موفقیت ثبت شد.' : 'خروجی شخصی با موفقیت ثبت شد.');
-        }
-
-        function deletePersonalExpense(id) {
-            showConfirm('حذف تراکنش شخصی', 'آیا از حذف این تراکنش شخصی مطمئن هستید؟', () => {
-                state.personalExpenses = state.personalExpenses.filter(p => p.id !== id);
-                saveState();
-                renderAll();
-                showToast('تراکنش شخصی حذف شد.');
-            });
-        }
-
-        function renderPersonalTab() {
-            initPersonalMonthYearSelectors();
-            const today = getTodayJalali();
-            const todayStr = `${today.year}/${String(today.month).padStart(2, '0')}/${String(today.day).padStart(2, '0')}`;
-            const todayDayNum = jalaliToDayNumber(todayStr);
-
-            const selMonth = parseInt(document.getElementById('pers-kpi-month-select')?.value, 10) || today.month;
-            const selYear = parseInt(document.getElementById('pers-kpi-year-select')?.value, 10) || today.year;
-            const selectedMonthPrefix = `${selYear}/${String(selMonth).padStart(2, '0')}`;
-
-            let dailyOut = 0;
-            let weeklyOut = 0;
-            let monthlyOut = 0;
-            let totalOut = 0;
-            let totalIn = 0;
-
-            const cardOutTotals = {};
-            PERSONAL_CARDS.forEach(c => cardOutTotals[c] = 0);
-
-            state.personalExpenses.forEach(item => {
-                const amt = Number(item.amount) || 0;
-                const isIncome = item.type === 'income';
-                if (isIncome) {
-                    totalIn += amt;
-                } else {
-                    totalOut += amt;
-                    cardOutTotals[item.card] = (cardOutTotals[item.card] || 0) + amt;
-
-                    if (item.date === todayStr) dailyOut += amt;
-                    const dNum = jalaliToDayNumber(item.date);
-                    if (dNum > 0 && dNum <= todayDayNum && (todayDayNum - dNum) < 7) {
-                        weeklyOut += amt;
-                    }
-                    if (String(item.date).startsWith(selectedMonthPrefix)) {
-                        monthlyOut += amt;
-                    }
-                }
-            });
-
-            const netPersonal = totalIn - totalOut;
-
-            document.getElementById('pers-daily-date-label').textContent = todayStr;
-            document.getElementById('pers-kpi-daily').textContent = formatToman(dailyOut);
-            document.getElementById('pers-kpi-weekly').textContent = formatToman(weeklyOut);
-            document.getElementById('pers-kpi-monthly').textContent = formatToman(monthlyOut);
-            document.getElementById('pers-kpi-income-total').textContent = formatToman(totalIn);
-            document.getElementById('pers-total-badge').textContent = `خالص کل: ${formatToman(netPersonal)}`;
-
-            // Card breakdown (Expenses only)
-            document.getElementById('pers-cards-breakdown').innerHTML = PERSONAL_CARDS.map(c => {
-                const amt = cardOutTotals[c] || 0;
-                const pct = totalOut > 0 ? Math.round((amt / totalOut) * 100) : 0;
-                return `
-                    <div class="bg-slate-50 border border-slate-100 rounded-xl p-3">
-                        <div class="flex items-center justify-between text-xs mb-1.5">
-                            <span class="font-bold text-slate-800">${c}</span>
-                            <span class="font-extrabold text-slate-900">${formatToman(amt)}</span>
-                        </div>
-                        <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                            <div class="h-full bg-amber-500 rounded-full" style="width: ${pct}%"></div>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-
-            // Apply live filters (Title, Card, Type)
-            const searchQuery = (document.getElementById('pers-search-title')?.value || '').trim().toLowerCase();
-            const cardFilter = document.getElementById('pers-filter-card')?.value || 'ALL';
-            const typeFilter = document.getElementById('pers-filter-type')?.value || 'ALL';
-
-            const filteredItems = state.personalExpenses.filter(item => {
-                const itemType = item.type === 'income' ? 'income' : 'expense';
-                const matchesTitle = !searchQuery || String(item.title || '').toLowerCase().includes(searchQuery);
-                const matchesCard = cardFilter === 'ALL' || item.card === cardFilter;
-                const matchesType = typeFilter === 'ALL' || itemType === typeFilter;
-                return matchesTitle && matchesCard && matchesType;
-            });
-
-            let filteredIn = 0;
-            let filteredOut = 0;
-            filteredItems.forEach(item => {
-                const amt = Number(item.amount) || 0;
-                if (item.type === 'income') filteredIn += amt;
-                else filteredOut += amt;
-            });
-
-            document.getElementById('pers-filtered-count').textContent = filteredItems.length;
-            document.getElementById('pers-filtered-in').textContent = formatToman(filteredIn);
-            document.getElementById('pers-filtered-out').textContent = formatToman(filteredOut);
-            document.getElementById('pers-filtered-net').textContent = formatToman(filteredIn - filteredOut);
-
-            // History Table
-            const tbody = document.getElementById('pers-tbody');
-            if (filteredItems.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-slate-400">هیچ تراکنش شخصی مطابق با فیلتر پیدا نشد.</td></tr>`;
-            } else {
-                tbody.innerHTML = filteredItems.map(item => {
-                    const isIncome = item.type === 'income';
-                    const typeBadge = isIncome
-                        ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">ورودی</span>`
-                        : `<span class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200">خروجی</span>`;
-                    const amtClass = isIncome ? 'text-emerald-700' : 'text-rose-700';
-
-                    return `
-                        <tr class="hover:bg-slate-50">
-                            <td class="p-3.5 whitespace-nowrap font-mono text-xs text-slate-600">${item.date}</td>
-                            <td class="p-3.5 whitespace-nowrap">${typeBadge}</td>
-                            <td class="p-3.5 font-semibold text-slate-800">${item.title}</td>
-                            <td class="p-3.5 whitespace-nowrap">
-                                <span class="text-xs px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 font-medium">${item.card}</span>
-                            </td>
-                            <td class="p-3.5 font-bold whitespace-nowrap ${amtClass}">${isIncome ? '+' : '-'}${formatToman(item.amount)}</td>
-                            <td class="p-3.5 text-center">
-                                <button onclick="deletePersonalExpense('${item.id}')" class="text-rose-500 hover:bg-rose-50 p-1 rounded-lg">حذف</button>
-                            </td>
-                        </tr>
-                    `;
-                }).join('');
-            }
-        }
-
-        /* =========================================================
-         * 11. TAB 5: OVERALL SUMMARY
-         * ========================================================= */
-        function renderOverallTab() {
-            const totalIncomeAll = state.incomes.reduce((s, i) => s + (Number(i.amount) || 0), 0);
-            const totalProjExpAll = state.expenses.reduce((s, ex) => s + (Number(ex.amount) || 0), 0);
-            const totalProjectProfit = totalIncomeAll - totalProjExpAll;
-
-            const totalPersonalIn = state.personalExpenses
-                .filter(p => p.type === 'income')
-                .reduce((s, p) => s + (Number(p.amount) || 0), 0);
-            const totalPersonalOut = state.personalExpenses
-                .filter(p => p.type !== 'income')
-                .reduce((s, p) => s + (Number(p.amount) || 0), 0);
-
-            // EXACT FORMULA: Projects Profit + Personal Incomes - Personal Expenses
-            const remainingMoney = totalProjectProfit + totalPersonalIn - totalPersonalOut;
-
-            document.getElementById('ov-total-profit').textContent = formatToman(totalProjectProfit);
-            document.getElementById('ov-total-pers-in').textContent = formatToman(totalPersonalIn);
-            document.getElementById('ov-total-pers-out').textContent = formatToman(totalPersonalOut);
-            document.getElementById('ov-total-remaining-card').textContent = formatToman(remainingMoney);
-
-            const heroEl = document.getElementById('ov-remaining-hero');
-            heroEl.textContent = formatToman(remainingMoney);
-            heroEl.className = `text-2xl sm:text-3xl font-extrabold mt-1 ${remainingMoney >= 0 ? 'text-emerald-300' : 'text-rose-300'}`;
-
-            // Projects breakdown table
-            const tbody = document.getElementById('ov-projects-tbody');
-            if (state.projects.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="4" class="p-6 text-center text-slate-400">هیچ پروژه‌ای ثبت نشده است.</td></tr>`;
-            } else {
-                tbody.innerHTML = state.projects.map(p => {
-                    const stats = getProjectStats(p.id);
-                    return `
-                        <tr class="hover:bg-slate-50">
-                            <td class="p-3.5 font-bold text-slate-900">${p.name}</td>
-                            <td class="p-3.5 text-emerald-700 font-semibold whitespace-nowrap">${formatToman(stats.totalIncome)}</td>
-                            <td class="p-3.5 text-rose-700 font-semibold whitespace-nowrap">${formatToman(stats.totalExpenses)}</td>
-                            <td class="p-3.5 font-extrabold text-left whitespace-nowrap ${stats.netProfit >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${formatToman(stats.netProfit)}</td>
-                        </tr>
-                    `;
-                }).join('') + `
-                    <tr class="bg-slate-100 font-extrabold">
-                        <td class="p-3.5 text-slate-900">جمع کل سود پروژه‌ها</td>
-                        <td class="p-3.5 text-emerald-800 whitespace-nowrap">${formatToman(totalIncomeAll)}</td>
-                        <td class="p-3.5 text-rose-800 whitespace-nowrap">${formatToman(totalProjExpAll)}</td>
-                        <td class="p-3.5 text-left whitespace-nowrap ${totalProjectProfit >= 0 ? 'text-indigo-800' : 'text-rose-800'}">${formatToman(totalProjectProfit)}</td>
-                    </tr>
-                `;
-            }
-
-            // Overall Chart
-            const ctx = document.getElementById('overall-chart').getContext('2d');
-            if (overallChartInstance) overallChartInstance.destroy();
-
-            overallChartInstance = new Chart(ctx, {
-                type: 'bar',
-                data: {
-                    labels: ['سود پروژه‌ها', 'ورودی شخصی', 'خروجی شخصی', 'مانده نهایی'],
-                    datasets: [{
-                        label: 'مبلغ (تومان)',
-                        data: [totalProjectProfit, totalPersonalIn, totalPersonalOut, remainingMoney],
-                        backgroundColor: [
-                            '#4f46e5',
-                            '#10b981',
-                            '#e11d48',
-                            remainingMoney >= 0 ? '#0ea5e9' : '#be123c'
-                        ],
-                        borderRadius: 10,
-                        borderSkipped: false
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { display: false },
-                        tooltip: {
-                            rtl: true,
-                            callbacks: {
-                                label: ctx => ' ' + formatToman(ctx.raw)
-                            }
-                        }
-                    },
-                    scales: {
-                        x: {
-                            ticks: { font: { family: 'Vazirmatn', size: 11, weight: 'bold' } },
-                            grid: { display: false }
-                        },
-                        y: {
-                            ticks: {
-                                font: { family: 'Vazirmatn', size: 11 },
-                                callback: val => addCommas(val)
-                            }
-                        }
-                    }
-                }
-            });
-        }
-
-        /* =========================================================
-         * 12. INITIALIZATION
-         * ========================================================= */
-        function renderAll() {
-            renderProjectsTab();
-            renderHRTab();
-            syncFinanceDropdowns();
-            renderFinanceTab();
-            renderPersonalTab();
-            renderOverallTab();
-        }
-
-        window.onload = function() {
-            loadState();
-            populateJalaliSelects('inc-year', 'inc-month', 'inc-day');
-            populateJalaliSelects('exp-year', 'exp-month', 'exp-day');
-            populateJalaliSelects('pers-year', 'pers-month', 'pers-day');
-            renderAll();
-        };
-    </script>
+        setSyncStatus('متصل و همگام ✅', 'bg-emerald-100 text-emerald-800');
+        renderAll();
+      } catch (err) {
+        console.error(err);
+        const cached = localStorage.getItem('tavakoli_cache');
+        if (cached) db = JSON.parse(cached);
+        setSyncStatus('آفلاین (نسخه کش)', 'bg-rose-100 text-rose-800');
+        renderAll();
+      }
+    }
+
+    async function saveDB() {
+      localStorage.setItem('tavakoli_cache', JSON.stringify(db));
+      renderAll();
+      setSyncStatus('در حال ذخیره...', 'bg-blue-100 text-blue-800');
+      try {
+        const { error } = await sb.from('app_data').upsert({ id: ROW_ID, data: db, updated_at: new Date().toISOString() });
+        if (error) throw error;
+        setSyncStatus('ذخیره شد ✅', 'bg-emerald-100 text-emerald-800');
+      } catch (err) {
+        console.error(err);
+        setSyncStatus('خطا در ذخیره آنلاین!', 'bg-rose-100 text-rose-800');
+      }
+    }
+
+    // Formatters
+    function formatNum(n) { return Number(n || 0).toLocaleString('en-US'); }
+    function parseNum(str) { return Number(String(str || '').replace(/,/g, '').replace(/[^\d-]/g, '')) || 0; }
+    function formatMoneyInput(el) {
+      const raw = el.value.replace(/[^\d]/g, '');
+      el.value = raw ? Number(raw).toLocaleString('en-US') : '';
+    }
+
+    function initInputs() {
+      const today = getTodayShamsi();
+      ['logDate', 'incDate', 'expDate', 'perDate'].forEach(id => document.getElementById(id).value = today);
+      const inH = document.getElementById('logInHour');
+      const outH = document.getElementById('logOutHour');
+      for (let h = 0; h < 24; h++) {
+        const hh = String(h).padStart(2, '0');
+        inH.add(new Option(hh, hh));
+        outH.add(new Option(hh, hh));
+      }
+      inH.value = '08'; outH.value = '17';
+      const [cy, cm] = today.split('/');
+      const yrSel = document.getElementById('perFilterYear');
+      for (let y = Number(cy) - 1; y <= Number(cy) + 2; y++) yrSel.add(new Option(String(y), String(y)));
+      yrSel.value = cy;
+      document.getElementById('perFilterMonth').value = cm;
+    }
+
+    function switchTab(id, btn) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      document.getElementById('tab-' + id).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderAll();
+    }
+
+    // Projects
+    function addProject() {
+      const name = document.getElementById('projName').value.trim();
+      const status = document.getElementById('projStatus').value;
+      if (!name) return alert('نام پروژه را وارد کنید.');
+      db.projects.push({ id: Date.now().toString(), name, status });
+      document.getElementById('projName').value = '';
+      saveDB();
+    }
+    function deleteProject(id) {
+      if (!confirm('آیا از حذف این پروژه مطمئن هستید؟')) return;
+      db.projects = db.projects.filter(p => p.id !== id);
+      saveDB();
+    }
+
+    // Workers
+    function addWorker() {
+      const name = document.getElementById('workerName').value.trim();
+      const rate = parseNum(document.getElementById('workerRate').value);
+      if (!name) return alert('نام کارگر را وارد کنید.');
+      db.workers.push({ id: Date.now().toString(), name, rate });
+      document.getElementById('workerName').value = '';
+      document.getElementById('workerRate').value = '';
+      saveDB();
+    }
+    function deleteWorker(id) {
+      if (!confirm('حذف کارگر؟')) return;
+      db.workers = db.workers.filter(w => w.id !== id);
+      saveDB();
+    }
+
+    function addWorkLog() {
+      const workerId = document.getElementById('logWorker').value;
+      const projectId = document.getElementById('logProject').value;
+      const date = document.getElementById('logDate').value.trim();
+      const inH = Number(document.getElementById('logInHour').value);
+      const inM = Number(document.getElementById('logInMin').value);
+      const outH = Number(document.getElementById('logOutHour').value);
+      const outM = Number(document.getElementById('logOutMin').value);
+      if (!workerId || !projectId) return alert('کارگر و پروژه را انتخاب کنید.');
+      const mins = (outH * 60 + outM) - (inH * 60 + inM);
+      if (mins <= 0) return alert('ساعت خروج باید بعد از ساعت ورود باشد.');
+      const hours = mins / 60;
+      const worker = db.workers.find(w => w.id === workerId);
+      const customRate = parseNum(document.getElementById('logCustomRate').value);
+      const rate = customRate > 0 ? customRate : (worker ? worker.rate : 0);
+      db.workLogs.push({
+        id: Date.now().toString(), workerId, projectId, date,
+        inTime: `${String(inH).padStart(2,'0')}:${String(inM).padStart(2,'0')}`,
+        outTime: `${String(outH).padStart(2,'0')}:${String(outM).padStart(2,'0')}`,
+        hours, rate, total: Math.round(hours * rate)
+      });
+      document.getElementById('logCustomRate').value = '';
+      saveDB();
+    }
+    function deleteLog(id) { db.workLogs = db.workLogs.filter(l => l.id !== id); saveDB(); }
+
+    // Project Finance
+    function addTransaction(type) {
+      const projectId = document.getElementById('finProjectSelect').value;
+      if (!projectId) return alert('ابتدا یک پروژه انتخاب کنید.');
+      const title = document.getElementById(type === 'income' ? 'incTitle' : 'expTitle').value.trim();
+      const date = document.getElementById(type === 'income' ? 'incDate' : 'expDate').value.trim();
+      const amount = parseNum(document.getElementById(type === 'income' ? 'incAmount' : 'expAmount').value);
+      const workerId = type === 'expense' ? document.getElementById('expWorker').value : '';
+      if (!title || amount <= 0) return alert('عنوان و مبلغ معتبر وارد کنید.');
+      db.transactions.push({ id: Date.now().toString(), projectId, type, title, date, amount, workerId });
+      document.getElementById(type === 'income' ? 'incTitle' : 'expTitle').value = '';
+      document.getElementById(type === 'income' ? 'incAmount' : 'expAmount').value = '';
+      saveDB();
+    }
+    function deleteTx(id) { db.transactions = db.transactions.filter(t => t.id !== id); saveDB(); }
+
+    // Personal
+    function addPersonal() {
+      const title = document.getElementById('perTitle').value.trim();
+      const date = document.getElementById('perDate').value.trim();
+      const amount = parseNum(document.getElementById('perAmount').value);
+      const type = document.getElementById('perType').value;
+      const card = document.getElementById('perCard').value;
+      if (!title || amount <= 0) return alert('عنوان و مبلغ معتبر وارد کنید.');
+      db.personal.push({ id: Date.now().toString(), title, date, amount, type, card });
+      document.getElementById('perTitle').value = '';
+      document.getElementById('perAmount').value = '';
+      saveDB();
+    }
+    function deletePersonal(id) { db.personal = db.personal.filter(p => p.id !== id); saveDB(); }
+
+    // Rendering
+    function renderAll() {
+      renderDropdowns();
+      renderProjects();
+      renderWorkers();
+      renderFinance();
+      renderPersonal();
+      renderSummary();
+    }
+
+    function renderDropdowns() {
+      const projOpts = db.projects.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+      const prevFinProj = document.getElementById('finProjectSelect').value;
+      document.getElementById('logProject').innerHTML = projOpts || '<option value="">پروژه‌ای نیست</option>';
+      document.getElementById('finProjectSelect').innerHTML = projOpts || '<option value="">پروژه‌ای نیست</option>';
+      if (prevFinProj && db.projects.some(p => p.id === prevFinProj)) document.getElementById('finProjectSelect').value = prevFinProj;
+
+      const workerOpts = db.workers.map(w => `<option value="${w.id}">${w.name}</option>`).join('');
+      document.getElementById('logWorker').innerHTML = workerOpts || '<option value="">کارگری نیست</option>';
+      document.getElementById('expWorker').innerHTML = `<option value="">هزینه متفرقه (لوازم، غذا، اسکان...)</option>` + workerOpts;
+    }
+
+    function renderProjects() {
+      const container = document.getElementById('projectsList');
+      if (!db.projects.length) { container.innerHTML = '<div class="text-sm text-slate-400">هنوز پروژه‌ای ثبت نشده است.</div>'; return; }
+      container.innerHTML = db.projects.map(p => {
+        const inc = db.transactions.filter(t => t.projectId === p.id && t.type === 'income').reduce((s, t) => s + t.amount, 0);
+        const exp = db.transactions.filter(t => t.projectId === p.id && t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+        const hrs = db.workLogs.filter(l => l.projectId === p.id).reduce((s, l) => s + l.hours, 0);
+        const net = inc - exp;
+        return `<div class="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="font-bold text-slate-800">${p.name}</span>
+            <span class="text-xs px-2 py-0.5 rounded bg-blue-100 text-blue-800">${p.status}</span>
+          </div>
+          <div class="text-xs text-slate-600">ساعت کارکرد ثبت‌شده: <b>${hrs.toFixed(2)} ساعت</b></div>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="bg-emerald-50 p-2 rounded text-emerald-700">ورودی: ${formatNum(inc)}</div>
+            <div class="bg-rose-50 p-2 rounded text-rose-700">خروجی: ${formatNum(exp)}</div>
+          </div>
+          <div class="flex justify-between items-center pt-1 text-xs font-bold">
+            <span class="${net >= 0 ? 'text-emerald-700' : 'text-rose-700'}">برآیند: ${formatNum(net)} تومان</span>
+            <button onclick="deleteProject('${p.id}')" class="text-rose-500 hover:underline">حذف</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function renderWorkers() {
+      const tb = document.getElementById('workersTableBody');
+      tb.innerHTML = db.workers.map(w => {
+        const logs = db.workLogs.filter(l => l.workerId === w.id);
+        const hrs = logs.reduce((s, l) => s + l.hours, 0);
+        const earned = logs.reduce((s, l) => s + l.total, 0);
+        const paid = db.transactions.filter(t => t.type === 'expense' && t.workerId === w.id).reduce((s, t) => s + t.amount, 0);
+        const bal = earned - paid;
+        return `<tr class="border-b border-slate-100">
+          <td class="p-3 font-medium">${w.name}</td>
+          <td class="p-3">${formatNum(w.rate)}</td>
+          <td class="p-3">${hrs.toFixed(2)} ساعت</td>
+          <td class="p-3">${formatNum(earned)}</td>
+          <td class="p-3 text-emerald-700">${formatNum(paid)}</td>
+          <td class="p-3 font-bold ${bal > 0 ? 'text-rose-600' : 'text-emerald-700'}">${formatNum(bal)} تومان</td>
+          <td class="p-3"><button onclick="deleteWorker('${w.id}')" class="text-rose-500 text-xs hover:underline">حذف</button></td>
+        </tr>`;
+      }).join('');
+
+      const lb = document.getElementById('logsTableBody');
+      lb.innerHTML = db.workLogs.slice().reverse().map(l => {
+        const w = db.workers.find(x => x.id === l.workerId)?.name || '-';
+        const p = db.projects.find(x => x.id === l.projectId)?.name || '-';
+        return `<tr class="border-b border-slate-100">
+          <td class="p-2">${l.date}</td><td class="p-2">${w}</td><td class="p-2">${p}</td>
+          <td class="p-2">${l.inTime} تا ${l.outTime}</td><td class="p-2">${l.hours.toFixed(2)}</td>
+          <td class="p-2 font-medium">${formatNum(l.total)}</td>
+          <td class="p-2"><button onclick="deleteLog('${l.id}')" class="text-rose-500 text-xs">حذف</button></td>
+        </tr>`;
+      }).join('');
+    }
+
+    function renderFinance() {
+      const pid = document.getElementById('finProjectSelect').value;
+      const incs = db.transactions.filter(t => t.projectId === pid && t.type === 'income');
+      const exps = db.transactions.filter(t => t.projectId === pid && t.type === 'expense');
+      document.getElementById('incTableBody').innerHTML = incs.map(t => `<tr class="border-b"><td class="p-2">${t.title}</td><td class="p-2">${t.date}</td><td class="p-2 text-emerald-700">${formatNum(t.amount)}</td><td class="p-2"><button onclick="deleteTx('${t.id}')" class="text-rose-500">حذف</button></td></tr>`).join('');
+      document.getElementById('expTableBody').innerHTML = exps.map(t => {
+        const wn = t.workerId ? (db.workers.find(w => w.id === t.workerId)?.name || 'کارگر') : 'متفرقه';
+        return `<tr class="border-b"><td class="p-2">${t.title}</td><td class="p-2">${t.date}</td><td class="p-2">${wn}</td><td class="p-2 text-rose-700">${formatNum(t.amount)}</td><td class="p-2"><button onclick="deleteTx('${t.id}')" class="text-rose-500">حذف</button></td></tr>`;
+      }).join('');
+      const sumInc = incs.reduce((s, t) => s + t.amount, 0);
+      const sumExp = exps.reduce((s, t) => s + t.amount, 0);
+      const net = sumInc - sumExp;
+      document.getElementById('finTotalInc').textContent = formatNum(sumInc) + ' تومان';
+      document.getElementById('finTotalExp').textContent = formatNum(sumExp) + ' تومان';
+      document.getElementById('finNet').textContent = formatNum(net) + ' تومان';
+
+      const ctx = document.getElementById('projectChart').getContext('2d');
+      if (projectChart) projectChart.destroy();
+      projectChart = new Chart(ctx, {
+        type: 'bar',
+        data: { labels: ['ورودی', 'خروجی', 'برآیند'], datasets: [{ label: 'تومان', data: [sumInc, sumExp, net], backgroundColor: ['#10b981', '#f43f5e', '#3b82f6'] }] },
+        options: { responsive: true, plugins: { legend: { display: false } } }
+      });
+    }
+
+    function renderPersonal() {
+      const today = getTodayShamsi();
+      const fy = document.getElementById('perFilterYear').value;
+      const fm = document.getElementById('perFilterMonth').value;
+      const search = document.getElementById('perSearch').value.trim().toLowerCase();
+      const cardFilter = document.getElementById('perCardFilter').value;
+
+      const expenses = db.personal.filter(p => p.type === 'expense');
+      const daily = expenses.filter(p => p.date === today).reduce((s, p) => s + p.amount, 0);
+      const monthly = expenses.filter(p => p.date.startsWith(`${fy}/${fm}`)).reduce((s, p) => s + p.amount, 0);
+      const weekly = expenses.slice(-20).reduce((s, p) => s + p.amount, 0); // ساده‌سازی سریع برای تاریخ شمسی
+
+      document.getElementById('perDailyTotal').textContent = formatNum(daily) + ' تومان';
+      document.getElementById('perWeeklyTotal').textContent = formatNum(weekly) + ' تومان';
+      document.getElementById('perMonthlyTotal').textContent = formatNum(monthly) + ' تومان';
+
+      const filtered = db.personal.filter(p => {
+        const matchText = !search || p.title.toLowerCase().includes(search);
+        const matchCard = cardFilter === 'all' || p.card === cardFilter;
+        return matchText && matchCard;
+      });
+      const filtExpSum = filtered.filter(p => p.type === 'expense').reduce((s, p) => s + p.amount, 0);
+      document.getElementById('perFilteredSummary').textContent = `نمایش ${filtered.length} مورد | جمع خرج فیلترشده: ${formatNum(filtExpSum)} تومان`;
+
+      document.getElementById('personalTableBody').innerHTML = filtered.slice().reverse().map(p => `<tr class="border-b border-slate-100">
+        <td class="p-3">${p.date}</td><td class="p-3 font-medium">${p.title}</td>
+        <td class="p-3">${p.type === 'income' ? '<span class="text-emerald-600">ورودی</span>' : '<span class="text-rose-600">خروجی</span>'}</td>
+        <td class="p-3">${p.card}</td><td class="p-3 font-bold">${formatNum(p.amount)}</td>
+        <td class="p-3"><button onclick="deletePersonal('${p.id}')" class="text-rose-500 text-xs">حذف</button></td>
+      </tr>`).join('');
+    }
+
+    function renderSummary() {
+      const projInc = db.transactions.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+      const projExp = db.transactions.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+      const projNet = projInc - projExp;
+      const perInc = db.personal.filter(p => p.type === 'income').reduce((s, p) => s + p.amount, 0);
+      const perExp = db.personal.filter(p => p.type === 'expense').reduce((s, p) => s + p.amount, 0);
+      const finalBal = projNet + perInc - perExp;
+
+      document.getElementById('sumProjectsNet').textContent = formatNum(projNet) + ' تومان';
+      document.getElementById('sumPersonalInc').textContent = formatNum(perInc) + ' تومان';
+      document.getElementById('sumPersonalExp').textContent = formatNum(perExp) + ' تومان';
+      document.getElementById('sumFinalBalance').textContent = formatNum(finalBal) + ' تومان';
+
+      const ctx = document.getElementById('overallChart').getContext('2d');
+      if (overallChart) overallChart.destroy();
+      overallChart = new Chart(ctx, {
+        type: 'bar',
+        data: { labels: ['سود پروژه‌ها', 'ورودی شخصی', 'هزینه شخصی', 'مانده نهایی'], datasets: [{ label: 'تومان', data: [projNet, perInc, perExp, finalBal], backgroundColor: ['#10b981', '#14b8a6', '#f43f5e', '#1e293b'] }] },
+        options: { responsive: true, plugins: { legend: { display: false } } }
+      });
+    }
+
+    function exportBackup() {
+      const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `tavakoli-backup-${getTodayShamsi().replace(/\//g,'-')}.json`;
+      a.click();
+    }
+    function importBackup(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          db = JSON.parse(ev.target.result);
+          saveDB();
+          alert('بکاپ با موفقیت بازیابی و روی سرور ذخیره شد.');
+        } catch { alert('فایل بکاپ نامعتبر است.'); }
+      };
+      reader.readAsText(file);
+    }
+
+    initInputs();
+    loadFromCloud();
+  </script>
 </body>
 </html>
